@@ -5,4 +5,4 @@ Kişisel, salt-okunur AdMob kazanç paneli. Telefonda Safari'de açıp **Paylaş
 - Veri: AdMob API v1 (`networkReport:generate`), yalnızca okuma izni (`admob.readonly`).
 - Giriş: Google OAuth, tamamen tarayıcıda. Sunucu yok, şifre ya da gizli anahtar yok.
 - `config.js` içindeki `CLIENT_ID` boşsa uygulama örnek verilerle açılır.
-- Saatlik dağılım ve kullanıcı sayıları AdMob API'de yok; oyunlara Firebase Analytics eklenince bağlanacak.
+- Saatler sekmesi: saatlik reklam/oyuncu dağılımı ve kullanıcı sayıları Firebase (Google Analytics Data API) üzerinden gelir.

@@ -5,7 +5,7 @@
 
   const CFG = window.ADMOB_CONFIG || {};
   const THEMES = window.THEMES;
-  const SCOPE = 'https://www.googleapis.com/auth/admob.readonly';
+  const SCOPE = 'https://www.googleapis.com/auth/admob.readonly https://www.googleapis.com/auth/analytics.readonly';
   const API = 'https://admob.googleapis.com/v1/';
   const DEMO = !CFG.CLIENT_ID;
   const LS = {
@@ -18,7 +18,8 @@
     period: 'bugun', cur: LS.get('cur', 'TRY'), tab: 'ozet', app: 'all',
     theme: LS.get('theme', 'orman'), showThemes: false,
     loading: false, error: '', needLogin: false, updated: null,
-    apps: [], daily: {}, lifetime: {}, countries: {}, countriesLoading: false
+    apps: [], daily: {}, lifetime: {}, countries: {}, countriesLoading: false,
+    ga: {}, gaLoading: false, gaProps: null, gaErr: '', gaScope: false
   };
 
   // ---------- yardımcılar ----------
@@ -83,7 +84,7 @@
     if (hint) q.set('login_hint', hint);
     location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + q.toString();
   }
-  function logout() { LS.del('tok'); S.needLogin = true; S.apps = []; S.daily = {}; S.lifetime = {}; S.countries = {}; render(); }
+  function logout() { LS.del('tok'); S.needLogin = true; S.apps = []; S.daily = {}; S.lifetime = {}; S.countries = {}; S.ga = {}; S.gaProps = null; render(); }
 
   async function api(path, body) {
     const tok = token();
@@ -183,6 +184,8 @@
     }
     S.loading = false; render();
     if (S.tab === 'countries') loadCountries();
+    S.ga = {}; S.gaErr = '';
+    if (S.tab === 'hours') loadGA();
   }
   async function lifetimeRows(t) {
     // Uzun tarih aralığını yıllara bölerek sorgula (2018'den bugüne).
@@ -206,6 +209,101 @@
       if (e.login) S.needLogin = true; else S.error = e.message || String(e);
     }
     S.countriesLoading = false; render();
+  }
+
+
+  // ---------- Firebase (Google Analytics 4) ----------
+  // Firebase Analytics verisi GA4 mülklerinde durur. Mülkler Admin API ile bulunur, raporlar Data API ile alınır.
+  async function gaFetch(url, body) {
+    const tok = token();
+    if (!tok) { const e = new Error('login'); e.login = true; throw e; }
+    const r = await fetch(url, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (r.status === 401) { LS.del('tok'); const e = new Error('login'); e.login = true; throw e; }
+    const j = await r.json().catch(() => null);
+    if (!r.ok) {
+      const msg = (j && j.error && j.error.message) || ('Analytics hatası ' + r.status);
+      const e = new Error(msg);
+      if (r.status === 403 && /scope|insufficient/i.test(msg)) e.scope = true;
+      throw e;
+    }
+    return j;
+  }
+  const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/akademi/g, 'academy').replace(/ş/g, 's').replace(/[^a-z0-9]/g, '');
+  // Saat dilimi farkı (saat): mülkün saatleri cihaz saatine çevrilir
+  function tzOffsetH(tz) {
+    try {
+      const d = new Date();
+      const f = (z) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(d); const g = (k) => Number(p.find((x) => x.type === k).value); return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute')); };
+      return Math.round((f(Intl.DateTimeFormat().resolvedOptions().timeZone) - f(tz)) / 3600000);
+    } catch (e) { return 0; }
+  }
+  async function gaProps() {
+    if (S.gaProps) return S.gaProps;
+    const out = []; let page = '';
+    do {
+      const j = await gaFetch('https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200' + (page ? '&pageToken=' + encodeURIComponent(page) : ''));
+      ((j && j.accountSummaries) || []).forEach((a) => (a.propertySummaries || []).forEach((p) => out.push({ id: p.property, name: p.displayName, tz: null })));
+      page = j && j.nextPageToken;
+    } while (page);
+    await Promise.all(out.map(async (p) => { try { const d = await gaFetch('https://analyticsadmin.googleapis.com/v1beta/' + p.id); p.tz = d && d.timeZone; } catch (e) {} }));
+    S.gaProps = out;
+    return out;
+  }
+  const gaDate = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function gaKey() { return S.period + '|' + S.app; }
+  // Seçili AdMob uygulamasına karşılık gelen Firebase mülkü + platform
+  function gaTarget(props) {
+    if (S.app === 'all') return { props, platform: null };
+    const a = S.apps.find((x) => x.id === S.app);
+    if (!a) return { props, platform: null };
+    const m = props.filter((p) => norm(p.name) === norm(a.name) || norm(p.name).indexOf(norm(a.name)) >= 0 || norm(a.name).indexOf(norm(p.name)) >= 0);
+    return { props: m, platform: a.platform || null, none: !m.length };
+  }
+  async function loadGA() {
+    const key = gaKey();
+    if (S.ga[key] || S.gaLoading) return;
+    if (DEMO) { S.ga[key] = demoGA(); render(); return; }
+    if (!token()) return;
+    S.gaLoading = true; S.gaErr = ''; render();
+    try {
+      const props = await gaProps();
+      const tg = gaTarget(props);
+      const r = ranges(S.period);
+      const res = { props: tg.props.length, none: !!tg.none, noAccount: !props.length, users: 0, newUsers: 0, sessions: 0, engage: 0, ads: 0, adHours: new Array(24).fill(0), userHours: new Array(24).fill(0), days: PERIODS[S.period].days, tzShift: 0 };
+      const ev = (name) => ({ filter: { fieldName: 'eventName', stringFilter: { value: name } } });
+      const withPlat = (f) => {
+        if (!tg.platform) return f;
+        const pf = { filter: { fieldName: 'platform', stringFilter: { value: tg.platform, caseSensitive: false } } };
+        return f ? { andGroup: { expressions: [f, pf] } } : pf;
+      };
+      const dr = [{ startDate: gaDate(r.start), endDate: gaDate(r.end) }];
+      await Promise.all(tg.props.map(async (p) => {
+        const reqs = [
+          { dateRanges: dr, metrics: [{ name: 'activeUsers' }, { name: 'newUsers' }, { name: 'sessions' }, { name: 'userEngagementDuration' }], dimensionFilter: withPlat(null) },
+          { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'eventCount' }], dimensionFilter: withPlat(ev('ad_impression')), limit: 50 },
+          { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 50 }
+        ].map((q) => { if (!q.dimensionFilter) delete q.dimensionFilter; return q; });
+        const j = await gaFetch('https://analyticsdata.googleapis.com/v1beta/' + p.id + ':batchRunReports', { requests: reqs });
+        const rep = (j && j.reports) || [];
+        const num = (row, i) => Number((row.metricValues[i] || {}).value || 0);
+        const tot = (rep[0] && rep[0].rows && rep[0].rows[0]) || null;
+        if (tot) { res.users += num(tot, 0); res.newUsers += num(tot, 1); res.sessions += num(tot, 2); res.engage += num(tot, 3); }
+        const sh = p.tz ? tzOffsetH(p.tz) : 0; res.tzShift = sh;
+        const put = (arr, rp) => ((rp && rp.rows) || []).forEach((row) => { const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; arr[h] += num(row, 0); });
+        put(res.adHours, rep[1]); put(res.userHours, rep[2]);
+      }));
+      res.ads = res.adHours.reduce((a, b) => a + b, 0);
+      S.ga[key] = res; S.gaScope = false;
+    } catch (e) {
+      if (e.login) S.needLogin = true;
+      else if (e.scope) S.gaScope = true;
+      else S.gaErr = e.message || String(e);
+    }
+    S.gaLoading = false; render();
   }
 
   // ---------- örnek veri (Client ID girilmeden önce) ----------
@@ -232,8 +330,17 @@
       }
     }
     for (const id in S.lifetime) S.lifetime[id].e *= 2.2;
-    S.updated = new Date(); S.loading = false; S.countries = {};
+    S.updated = new Date(); S.loading = false; S.countries = {}; S.ga = {};
     render();
+  }
+
+  function demoGA() {
+    const n = PERIODS[S.period].days, sc = S.app === 'all' ? 1 : 0.45;
+    const shape = (h) => Math.max(0.05, Math.sin((h - 7) / 16 * Math.PI)) + (h >= 19 && h <= 22 ? 0.6 : 0);
+    const adHours = [], userHours = [];
+    for (let h = 0; h < 24; h++) { adHours.push(Math.round(shape(h) * 40 * n * sc)); userHours.push(Math.round(shape(h) * 12 * n * sc)); }
+    const ads = adHours.reduce((a, b) => a + b, 0);
+    return { props: 1, users: Math.round(140 * Math.sqrt(n) * sc), newUsers: Math.round(30 * n * sc), sessions: Math.round(90 * n * sc), engage: 210 * 90 * n * sc, ads, adHours, userHours, days: n, tzShift: 0 };
   }
   function demoCountries() {
     const r = ranges(S.period), out = [];
@@ -406,15 +513,55 @@
   }
 
   function hoursTab(t, card) {
-    const tag = `font-size:11px;font-weight:600;color:${t.tagFg};background:${t.tagBg};border-radius:8px;padding:4px 8px`;
-    return `<div style="${card};padding:18px;display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0;font-size:15px;font-weight:700">Saatlere göre reklam</h2><span style="${tag}">Firebase bağlanınca</span></div>
-        <div style="font-size:13px;line-height:1.5;color:${t.muted}">AdMob saatlik veri vermiyor. Oyunlarına Firebase Analytics eklendiğinde burada gün içindeki reklam yoğunluğu görünecek.</div>
+    const chips = [{ id: 'all', name: 'Tümü' }].concat(S.apps).map((a) => {
+      const on = S.app === a.id;
+      return `<button data-app="${esc(a.id)}" aria-pressed="${on}" style="flex:none;min-height:36px;padding:0 12px;border:1px solid ${on ? t.accent : t.border};border-radius:999px;background:${on ? t.accent : t.surface};color:${on ? t.onAccent : t.text};display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700">${esc(a.name)}${a.id === 'all' ? '' : pBadge(a, t, on)}</button>`;
+    }).join('');
+    const box = (inner) => `<div style="${card};padding:18px;display:flex;flex-direction:column;gap:12px">${inner}</div>`;
+    const note = (txt) => `<div style="font-size:13px;line-height:1.5;color:${t.muted}">${txt}</div>`;
+    const head = (txt) => `<h2 style="margin:0;font-size:15px;font-weight:700">${txt}</h2>`;
+    let h = `<div class="chips">${chips}</div>`;
+    if (S.gaScope) return h + box(head('Firebase verisi') + note('Firebase verilerini okumak için Google hesabına Analytics okuma izni vermen gerekiyor. Bir kez onaylaman yeterli.') +
+      `<button data-act="login" style="min-height:48px;border:0;border-radius:${t.rs}px;background:${t.accent};color:${t.onAccent};font-size:15px;font-weight:700">Analytics iznini ver</button>`);
+    if (S.gaErr) return h + box(head('Firebase verisi') + `<div role="alert" style="font-size:13px;line-height:1.5;color:${t.down}">${esc(S.gaErr)}</div>`);
+    const g = S.ga[gaKey()];
+    if (!g) return h + box(note('Yükleniyor…'));
+    if (g.noAccount) return h + box(head('Firebase verisi') + note('Bu Google hesabında Firebase’e bağlı bir Analytics mülkü bulunamadı.'));
+    if (g.none) return h + box(head('Firebase verisi') + note('Bu uygulamada henüz Firebase yok. Firebase eklenmiş bir uygulama seç ya da Tümü’ne bak.'));
+    const n = g.days || 1;
+    const per = (v, d) => nf(v / n, d);
+    const peak = (arr) => { let b = -1, i = 0; arr.forEach((v, k) => { if (v > b) { b = v; i = k; } }); return b > 0 ? i : -1; };
+    const hh = (k) => String(k).padStart(2, '0') + ':00';
+    const chart = (arr, unit) => {
+      const max = Math.max(1, ...arr), pk = peak(arr);
+      return `<div style="display:flex;align-items:flex-end;gap:2px;height:110px" role="img" aria-label="Saatlere göre ${unit}">
+        ${arr.map((v, k) => `<div title="${hh(k)} · ${nf(v / n, 1)} ${unit}" style="flex:1 1 0;min-width:0;height:${Math.max(2, v / max * 100)}%;background:${k === pk ? t.accent : t.track};border-radius:3px 3px 0 0"></div>`).join('')}
       </div>
-      <div style="${card};padding:18px;display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0;font-size:15px;font-weight:700">Kullanıcılar</h2><span style="${tag}">Firebase bağlanınca</span></div>
-        <div style="font-size:13px;line-height:1.5;color:${t.muted}">Aktif kullanıcı, kullanıcı başına reklam ve reklam aralığı Firebase verisiyle gelecek.</div>
-      </div>`;
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:${t.muted}"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      ${pk >= 0 ? `<div style="font-size:13px;color:${t.muted}">En yoğun saat <b style="color:${t.text}">${hh(pk)}–${hh((pk + 1) % 24)}</b> · ${n > 1 ? 'günde ort. ' : ''}${nf(arr[pk] / n, n > 1 ? 1 : 0)} ${unit}</div>` : ''}`;
+    };
+    const span = n > 1 ? 'Günlük ortalama, son ' + n + ' gün' : PERIODS[S.period].label;
+    if (g.ads > 0) h += box(`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">${head('Saatlere göre reklam')}<span style="font-size:12px;color:${t.muted}">${span}</span></div>` + chart(g.adHours, 'reklam'));
+    else h += box(head('Saatlere göre reklam') + note(g.users > 0
+      ? 'Firebase’e henüz reklam gösterimi gelmiyor. AdMob’da uygulamanın Firebase’e bağlı olması gerekiyor (Uygulamalar → uygulama → Uygulama ayarları → Bağlı hizmetler).'
+      : 'Henüz veri yok. Firebase’li sürüm (1.0.4) kullanıcılara ulaştıkça burası dolacak.'));
+    if (g.users > 0) h += box(`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">${head('Saatlere göre oyuncu')}<span style="font-size:12px;color:${t.muted}">${span}</span></div>` + chart(g.userHours, 'oyuncu'));
+    const tile = (k, v) => `<div style="${card.replace(t.r + 'px', t.rs + 'px')};padding:9px 12px;display:flex;flex-direction:column;gap:2px;min-width:0"><div style="font-size:12px;color:${t.muted};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${k}</div><div style="font-size:18px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${v}</div></div>`;
+    const mins = (sec) => sec >= 60 ? nf(sec / 60, 1) + ' dk' : nf(sec, 0) + ' sn';
+    const tiles = [
+      ['Aktif kullanıcı', nf(g.users, 0)],
+      ['Yeni kullanıcı', nf(g.newUsers, 0)],
+      ['Oturum', nf(g.sessions, 0)],
+      ['Oyun süresi / kullanıcı', g.users ? mins(g.engage / g.users) : '–'],
+      ['Reklam / kullanıcı', g.users && g.ads ? nf(g.ads / g.users, 1) : '–'],
+      ['Reklam aralığı', g.ads ? mins(g.engage / g.ads) : '–'],
+      ['Günlük reklam', g.ads ? per(g.ads, n > 1 ? 1 : 0) : '–'],
+      ['Reklam / oturum', g.sessions && g.ads ? nf(g.ads / g.sessions, 1) : '–']
+    ].map((x) => tile(x[0], x[1])).join('');
+    h += `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px">${head('Kullanıcılar')}<span style="font-size:12px;color:${t.muted}">Firebase · ${PERIODS[S.period].label}</span></div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${tiles}</div>
+      <div style="font-size:12px;line-height:1.5;color:${t.muted};padding:0 4px">Firebase verisi 1.0.4 sürümünden itibaren gelir ve birkaç saat gecikebilir. Reklam aralığı: oyunda geçen süre ÷ reklam sayısı.</div>`;
+    return h;
   }
 
   function themeSheet(t) {
@@ -445,10 +592,10 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (d.period) { S.period = d.period; render(); if (S.tab === 'countries') loadCountries(); }
+    if (d.period) { S.period = d.period; render(); if (S.tab === 'countries') loadCountries(); if (S.tab === 'hours') loadGA(); }
     else if (d.cur) { if (S.cur !== d.cur) { S.cur = d.cur; LS.set('cur', S.cur); loadAll(); } }
-    else if (d.tab) { S.tab = d.tab; render(); if (S.tab === 'countries') loadCountries(); const sc = document.querySelector('.scroll'); if (sc) sc.scrollTop = 0; }
-    else if (d.app) { S.app = d.app; render(); }
+    else if (d.tab) { S.tab = d.tab; render(); if (S.tab === 'countries') loadCountries(); if (S.tab === 'hours') loadGA(); const sc = document.querySelector('.scroll'); if (sc) sc.scrollTop = 0; }
+    else if (d.app) { S.app = d.app; render(); if (S.tab === 'hours') loadGA(); }
     else if (d.appOpen) { S.app = d.appOpen; S.tab = 'ozet'; render(); }
     else if (d.theme) { S.theme = d.theme; LS.set('theme', S.theme); render(); }
     else if (d.act === 'themes') { S.showThemes = true; render(); }
