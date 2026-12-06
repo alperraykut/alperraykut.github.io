@@ -274,7 +274,7 @@
       const props = await gaProps();
       const tg = gaTarget(props);
       const r = ranges(S.period);
-      const res = { props: tg.props.length, none: !!tg.none, noAccount: !props.length, users: 0, newUsers: 0, sessions: 0, engage: 0, ads: 0, adHours: new Array(24).fill(0), userHours: new Array(24).fill(0), days: PERIODS[S.period].days, tzShift: 0 };
+      const res = { props: tg.props.length, none: !!tg.none, noAccount: !props.length, users: 0, newUsers: 0, sessions: 0, engage: 0, ads: 0, adHours: new Array(24).fill(0), userHours: new Array(24).fill(0), days: PERIODS[S.period].days, tzShift: 0, dateSet: {} };
       const withPlat = (f) => {
         if (!tg.platform) return f;
         const pf = { filter: { fieldName: 'platform', stringFilter: { value: tg.platform, caseSensitive: false } } };
@@ -285,7 +285,8 @@
         const reqs = [
           { dateRanges: dr, metrics: [{ name: 'activeUsers' }, { name: 'newUsers' }, { name: 'sessions' }, { name: 'userEngagementDuration' }], dimensionFilter: withPlat(null) },
           { dateRanges: dr, dimensions: [{ name: 'hour' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }], dimensionFilter: withPlat({ filter: { fieldName: 'eventName', inListFilter: { values: AD_EVENTS } } }), limit: 200 },
-          { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 50 }
+          { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 50 },
+          { dateRanges: dr, dimensions: [{ name: 'date' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 400 }
         ].map((q) => { if (!q.dimensionFilter) delete q.dimensionFilter; return q; });
         const j = await gaFetch('https://analyticsdata.googleapis.com/v1beta/' + p.id + ':batchRunReports', { requests: reqs });
         const rep = (j && j.reports) || [];
@@ -303,8 +304,11 @@
           const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; res.adHours[h] += num(row, 0);
         });
         put(res.userHours, rep[2]);
+        ((rep[3] && rep[3].rows) || []).forEach((row) => { if (num(row, 0) > 0) res.dateSet[row.dimensionValues[0].value] = 1; });
       }));
       res.ads = res.adHours.reduce((a, b) => a + b, 0);
+      // Ortalama, verinin olduğu günlere göre (Firebase yeni eklendiği için)
+      res.days = Math.max(1, Math.min(res.days, Object.keys(res.dateSet).length || res.days));
       S.ga[key] = res; S.gaScope = false;
     } catch (e) {
       if (e.login) S.needLogin = true;
@@ -550,7 +554,7 @@
       <div style="display:flex;justify-content:space-between;font-size:11px;color:${t.muted}"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
       ${pk >= 0 ? `<div style="font-size:13px;color:${t.muted}">En yoğun saat <b style="color:${t.text}">${hh(pk)}–${hh((pk + 1) % 24)}</b> · ${n > 1 ? 'günde ort. ' : ''}${nf(arr[pk] / n, n > 1 ? 1 : 0)} ${unit}</div>` : ''}`;
     };
-    const span = n > 1 ? 'Günlük ortalama, son ' + n + ' gün' : PERIODS[S.period].label;
+    const span = n > 1 ? (n < PERIODS[S.period].days ? 'Günlük ortalama, verili ' + n + ' gün' : 'Günlük ortalama, son ' + n + ' gün') : PERIODS[S.period].label;
     if (g.ads > 0) h += box(`<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">${head('Saatlere göre reklam')}<span style="font-size:12px;color:${t.muted}">${span}</span></div>` + chart(g.adHours, 'reklam'));
     else h += box(head('Saatlere göre reklam') + note(g.users > 0
       ? 'Firebase’e henüz reklam gösterimi gelmiyor. AdMob’da uygulamanın Firebase’e bağlı olması gerekiyor (Uygulamalar → uygulama → Uygulama ayarları → Bağlı hizmetler).'
