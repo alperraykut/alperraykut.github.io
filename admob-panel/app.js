@@ -232,7 +232,7 @@
     }
     return j;
   }
-  const AD_EVENTS = ['ad_impression', 'ad_interstitial', 'ad_rewarded'];
+  const AD_EVENTS = ['ad_interstitial', 'ad_rewarded'];
   const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/akademi/g, 'academy').replace(/ş/g, 's').replace(/[^a-z0-9]/g, '');
   // Saat dilimi farkı (saat): mülkün saatleri cihaz saatine çevrilir
   function tzOffsetH(tz) {
@@ -295,12 +295,12 @@
         if (tot) { res.users += num(tot, 0); res.newUsers += num(tot, 1); res.sessions += num(tot, 2); res.engage += num(tot, 3); }
         const sh = p.tz ? tzOffsetH(p.tz) : 0; res.tzShift = sh;
         const put = (arr, rp) => ((rp && rp.rows) || []).forEach((row) => { const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; arr[h] += num(row, 0); });
-        // Reklam: SDK'nın ad_impression olayı varsa o; yoksa oyunun kendi olayları (ad_interstitial + ad_rewarded)
+        // Reklam: oyunun kendi olayları (ad_interstitial + ad_rewarded). SDK'nın ad_impression olayı aynı reklamları
+        // ikinci kez sayacağı ve geçmiş günlerde olmadığı için dahil edilmez (tutarlı seri).
         const adRows = (rep[1] && rep[1].rows) || [];
-        const hasImp = adRows.some((row) => row.dimensionValues[1].value === 'ad_impression' && num(row, 0) > 0);
         adRows.forEach((row) => {
           const en = row.dimensionValues[1].value;
-          if (hasImp ? en !== 'ad_impression' : en === 'ad_impression') return;
+          if (en === 'ad_impression') return;
           const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; res.adHours[h] += num(row, 0);
         });
         put(res.userHours, rep[2]);
