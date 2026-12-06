@@ -312,6 +312,8 @@
       else S.gaErr = e.message || String(e);
     }
     S.gaLoading = false; render();
+    // Yükleme sırasında dönem/uygulama değiştiyse yenisini de getir
+    if (gaKey() !== key && S.tab === 'hours' && !S.ga[gaKey()] && !S.gaErr && !S.gaScope) loadGA();
   }
 
   // ---------- örnek veri (Client ID girilmeden önce) ----------
