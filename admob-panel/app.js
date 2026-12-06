@@ -232,6 +232,7 @@
     }
     return j;
   }
+  const AD_EVENTS = ['ad_impression', 'ad_interstitial', 'ad_rewarded'];
   const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/akademi/g, 'academy').replace(/ş/g, 's').replace(/[^a-z0-9]/g, '');
   // Saat dilimi farkı (saat): mülkün saatleri cihaz saatine çevrilir
   function tzOffsetH(tz) {
@@ -274,7 +275,6 @@
       const tg = gaTarget(props);
       const r = ranges(S.period);
       const res = { props: tg.props.length, none: !!tg.none, noAccount: !props.length, users: 0, newUsers: 0, sessions: 0, engage: 0, ads: 0, adHours: new Array(24).fill(0), userHours: new Array(24).fill(0), days: PERIODS[S.period].days, tzShift: 0 };
-      const ev = (name) => ({ filter: { fieldName: 'eventName', stringFilter: { value: name } } });
       const withPlat = (f) => {
         if (!tg.platform) return f;
         const pf = { filter: { fieldName: 'platform', stringFilter: { value: tg.platform, caseSensitive: false } } };
@@ -284,7 +284,7 @@
       await Promise.all(tg.props.map(async (p) => {
         const reqs = [
           { dateRanges: dr, metrics: [{ name: 'activeUsers' }, { name: 'newUsers' }, { name: 'sessions' }, { name: 'userEngagementDuration' }], dimensionFilter: withPlat(null) },
-          { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'eventCount' }], dimensionFilter: withPlat(ev('ad_impression')), limit: 50 },
+          { dateRanges: dr, dimensions: [{ name: 'hour' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }], dimensionFilter: withPlat({ filter: { fieldName: 'eventName', inListFilter: { values: AD_EVENTS } } }), limit: 200 },
           { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 50 }
         ].map((q) => { if (!q.dimensionFilter) delete q.dimensionFilter; return q; });
         const j = await gaFetch('https://analyticsdata.googleapis.com/v1beta/' + p.id + ':batchRunReports', { requests: reqs });
@@ -294,7 +294,15 @@
         if (tot) { res.users += num(tot, 0); res.newUsers += num(tot, 1); res.sessions += num(tot, 2); res.engage += num(tot, 3); }
         const sh = p.tz ? tzOffsetH(p.tz) : 0; res.tzShift = sh;
         const put = (arr, rp) => ((rp && rp.rows) || []).forEach((row) => { const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; arr[h] += num(row, 0); });
-        put(res.adHours, rep[1]); put(res.userHours, rep[2]);
+        // Reklam: SDK'nın ad_impression olayı varsa o; yoksa oyunun kendi olayları (ad_interstitial + ad_rewarded)
+        const adRows = (rep[1] && rep[1].rows) || [];
+        const hasImp = adRows.some((row) => row.dimensionValues[1].value === 'ad_impression' && num(row, 0) > 0);
+        adRows.forEach((row) => {
+          const en = row.dimensionValues[1].value;
+          if (hasImp ? en !== 'ad_impression' : en === 'ad_impression') return;
+          const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; res.adHours[h] += num(row, 0);
+        });
+        put(res.userHours, rep[2]);
       }));
       res.ads = res.adHours.reduce((a, b) => a + b, 0);
       S.ga[key] = res; S.gaScope = false;
