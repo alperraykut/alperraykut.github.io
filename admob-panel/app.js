@@ -383,7 +383,7 @@
   }
   function appIcon(a, size, t, on) {
     const r = Math.round(size * 0.27);
-    if (a && !a.icon) { const twin = S.apps.find((o) => o.icon && o.name === a.name); if (twin) a = Object.assign({}, a, { icon: twin.icon }); }
+    if (a && !a.icon) { const twin = S.apps.find((o) => o.icon && (o.name === a.name || norm(o.name) === norm(a.name))); if (twin) a = Object.assign({}, a, { icon: twin.icon }); }
     if (a && a.icon) return `<img class="appicon" src="${esc(a.icon)}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:${r}px;flex:none">`;
     const bg = on ? t.onAccent : t.chip, fg = on ? t.accent : t.text;
     return `<span aria-hidden="true" style="width:${size}px;height:${size}px;flex:none;border-radius:${r}px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:${Math.round(size * 0.42)}px;font-weight:800">${esc((a ? a.name : '?').charAt(0))}</span>`;
