@@ -15,6 +15,7 @@
   };
 
   const S = {
+    custom: LS.get('customIcons', {}),
     period: 'bugun', cur: LS.get('cur', 'TRY'), tab: 'ozet', app: 'all',
     theme: LS.get('theme', 'orman'), showThemes: false,
     loading: false, error: '', needLogin: false, updated: null,
@@ -123,20 +124,64 @@
   }
 
   // App Store ikonları (JSONP; Apple'ın herkese açık arama servisi)
-  function itunesIcon(id) {
+  const ICON_TTL = 24 * 3600 * 1000;
+  function jsonp(url) {
     return new Promise((resolve) => {
-      const cb = '_it' + id.replace(/\W/g, '') + Date.now();
-      const s = document.createElement('script');
-      const done = (v) => { delete window[cb]; s.remove(); resolve(v); };
-      window[cb] = (j) => done(j && j.results && j.results[0] && (j.results[0].artworkUrl100 || j.results[0].artworkUrl60));
-      s.onerror = () => done(null);
-      s.src = 'https://itunes.apple.com/lookup?id=' + encodeURIComponent(id) + '&callback=' + cb;
-      document.head.appendChild(s);
+      const cb = '_jp' + Math.random().toString(36).slice(2);
+      const sc = document.createElement('script');
+      const done = (v) => { delete window[cb]; sc.remove(); resolve(v); };
+      window[cb] = (j) => done(j);
+      sc.onerror = () => done(null);
+      sc.src = url + (url.indexOf('?') < 0 ? '?' : '&') + 'callback=' + cb;
+      document.head.appendChild(sc);
       setTimeout(() => window[cb] && done(null), 8000);
     });
   }
+  const artOf = (r) => r && (r.artworkUrl512 || r.artworkUrl100 || r.artworkUrl60);
+  async function itunesById(id) {
+    for (const c of ['tr', '']) {
+      const j = await jsonp('https://itunes.apple.com/lookup?id=' + encodeURIComponent(id) + (c ? '&country=' + c : ''));
+      const r = j && j.results && j.results[0];
+      if (r && artOf(r)) return { u: artOf(r), seller: r.sellerName || r.artistName || '' };
+    }
+    return null;
+  }
+  async function itunesByName(name, sellers) {
+    const j = await jsonp('https://itunes.apple.com/search?term=' + encodeURIComponent(name) + '&entity=software&country=tr&limit=15');
+    const n = norm(name);
+    const r = j && j.results && j.results.find((x) => sellers.indexOf(x.sellerName || x.artistName) >= 0 && (norm(x.trackName) === n || norm(x.trackName).indexOf(n) === 0));
+    return r && artOf(r) ? { u: artOf(r) } : null;
+  }
+  // İkonları tazele: bağlı iOS uygulamalarında mağazadaki güncel ikon, bağlı olmayan/Android'de aynı geliştiricinin aynı adlı iOS uygulaması.
+  async function refreshIcons(apps, force) {
+    const cache = LS.get('icons2', {});
+    const sellers = LS.get('sellers', []);
+    const fresh = (c) => c && !force && Date.now() - c.t < ICON_TTL;
+    const commit = () => {
+      LS.set('icons2', cache); LS.set('sellers', sellers);
+      apps.forEach((a) => { const c = cache[a.id]; a.icon = (c && c.u) || null; });
+      render();
+    };
+    await Promise.all(apps.filter((a) => a.platform === 'iOS' && a.storeId && !fresh(cache[a.id])).map(async (a) => {
+      const r = await itunesById(a.storeId);
+      if (r) { cache[a.id] = { u: r.u, t: Date.now() }; if (r.seller && sellers.indexOf(r.seller) < 0) sellers.push(r.seller); }
+    }));
+    commit();
+    const hasTwin = (a) => apps.some((o) => o.id !== a.id && cache[o.id] && cache[o.id].u && norm(o.name) === norm(a.name));
+    await Promise.all(apps.filter((a) => !(a.platform === 'iOS' && a.storeId) && !fresh(cache[a.id]) && !hasTwin(a) && sellers.length).map(async (a) => {
+      const r = await itunesByName(a.name, sellers);
+      cache[a.id] = { u: r ? r.u : null, t: Date.now() };
+    }));
+    commit();
+  }
+  window.__badIcon = (el) => {
+    const u = el.getAttribute('src'); if (!u) return;
+    S.apps.forEach((a) => { if (a.icon === u) a.icon = null; });
+    const c = LS.get('icons2', {}); Object.keys(c).forEach((k) => { if (c[k].u === u) c[k] = { u: null, t: 0 }; }); LS.set('icons2', c);
+    render();
+  };
 
-  async function loadAll() {
+  async function loadAll(force) {
     if (DEMO) { loadDemo(); return; }
     if (!token()) { S.needLogin = true; render(); return; }
     S.loading = true; S.error = ''; S.needLogin = false; render();
@@ -148,13 +193,13 @@
       }
       // Uygulamalar
       const appsRes = await api(account + '/apps?pageSize=100');
-      const iconCache = LS.get('icons', {});
+      const iconCache = LS.get('icons2', {});
       const apps = ((appsRes && appsRes.apps) || []).map((a) => ({
         id: a.appId,
         name: (a.linkedAppInfo && a.linkedAppInfo.displayName) || (a.manualAppInfo && a.manualAppInfo.displayName) || a.appId,
         platform: a.platform === 'IOS' ? 'iOS' : a.platform === 'ANDROID' ? 'Android' : '',
         storeId: a.linkedAppInfo && a.linkedAppInfo.appStoreId,
-        icon: iconCache[a.appId] || null
+        icon: (iconCache[a.appId] && iconCache[a.appId].u) || null
       }));
       // Son 60 gün, gün × uygulama
       const t = today0();
@@ -175,10 +220,7 @@
       S.updated = new Date();
       if (S.app !== 'all' && !apps.find((a) => a.id === S.app)) S.app = 'all';
       // İkonlar arka planda
-      apps.filter((a) => a.platform === 'iOS' && a.storeId && !a.icon).forEach(async (a) => {
-        const u = await itunesIcon(a.storeId);
-        if (u) { a.icon = u; iconCache[a.id] = u; LS.set('icons', iconCache); render(); }
-      });
+      refreshIcons(apps, force);
     } catch (e) {
       if (e.login) S.needLogin = true; else S.error = e.message || String(e);
     }
@@ -381,10 +423,17 @@
     const bg = on ? t.onAccent : (ios ? t.chip : t.tagBg), fg = on ? t.accent : (ios ? t.text : t.tagFg);
     return `<span style="flex:none;font-size:10px;font-weight:700;line-height:1;padding:3px 6px;border-radius:6px;background:${bg};color:${fg}">${esc(a.platform)}</span>`;
   }
+  function iconUrl(a) {
+    if (!a) return null;
+    if (S.custom[a.id]) return S.custom[a.id];
+    if (a.icon) return a.icon;
+    const twin = S.apps.find((o) => o.id !== a.id && (S.custom[o.id] || o.icon) && norm(o.name) === norm(a.name));
+    return twin ? (S.custom[twin.id] || twin.icon) : null;
+  }
   function appIcon(a, size, t, on) {
     const r = Math.round(size * 0.27);
-    if (a && !a.icon) { const twin = S.apps.find((o) => o.icon && (o.name === a.name || norm(o.name) === norm(a.name))); if (twin) a = Object.assign({}, a, { icon: twin.icon }); }
-    if (a && a.icon) return `<img class="appicon" src="${esc(a.icon)}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:${r}px;flex:none">`;
+    const u = iconUrl(a);
+    if (u) return `<img class="appicon" src="${esc(u)}" onerror="window.__badIcon&&window.__badIcon(this)" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px;border-radius:${r}px;flex:none">`;
     const bg = on ? t.onAccent : t.chip, fg = on ? t.accent : t.text;
     return `<span aria-hidden="true" style="width:${size}px;height:${size}px;flex:none;border-radius:${r}px;background:${bg};color:${fg};display:flex;align-items:center;justify-content:center;font-size:${Math.round(size * 0.42)}px;font-weight:800">${esc((a ? a.name : '?').charAt(0))}</span>`;
   }
@@ -491,15 +540,19 @@
     const rows = S.apps.map((a) => ({ a, m: sumDaily(r.start, r.end, a.id) })).sort((x, y) => y.m.e - x.m.e);
     const max = Math.max(0.0001, ...rows.map((x) => x.m.e));
     if (!rows.length) return `<div style="${card};padding:18px;font-size:14px;color:${t.muted}">${S.loading ? 'Yükleniyor…' : 'Uygulama bulunamadı.'}</div>`;
-    return `<div style="${card};padding:18px;display:flex;flex-direction:column;gap:14px">${rows.map((x) => `
-      <button data-app-open="${esc(x.a.id)}" style="border:0;background:transparent;padding:0;color:inherit;text-align:left;display:flex;align-items:center;gap:12px">
-        ${appIcon(x.a, 44, t, false)}
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:6px">
+    const missing = rows.some((x) => !iconUrl(x.a));
+    return `<div style="${card};padding:18px;display:flex;flex-direction:column;gap:14px">${rows.map((x) => {
+      const custom = !!S.custom[x.a.id], none = !iconUrl(x.a);
+      const ic = (custom || none)
+        ? `<button data-icon="${esc(x.a.id)}" aria-label="${esc(x.a.name)} için simge ${custom ? 'değiştir' : 'ekle'}" style="position:relative;border:0;background:transparent;padding:0;flex:none;width:44px;height:44px;color:inherit">${appIcon(x.a, 44, t, false)}${none ? `<span aria-hidden="true" style="position:absolute;right:-4px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:${t.accent};color:${t.onAccent};display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;line-height:1">+</span>` : ''}</button>`
+        : appIcon(x.a, 44, t, false);
+      return `<div style="display:flex;align-items:center;gap:12px">${ic}
+        <button data-app-open="${esc(x.a.id)}" style="flex:1;min-width:0;border:0;background:transparent;padding:0;color:inherit;text-align:left;display:flex;flex-direction:column;gap:6px">
           <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="min-width:0;display:flex;align-items:center;gap:6px"><span style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.a.name)}</span>${pBadge(x.a, t, false)}</span><span style="font-size:15px;font-weight:700;flex:none">${money(x.m.e)}</span></div>
           ${bar(x.m.e / max * 100, t, 6)}
           <div style="font-size:12px;color:${t.muted}">${nf(x.m.imp, 0)} gösterim</div>
-        </div>
-      </button>`).join('')}</div>`;
+        </button></div>`;
+    }).join('')}${missing ? `<div style="font-size:12px;line-height:1.5;color:${t.muted}">Mağazadan simge bulunamayan uygulamada + düğmesine dokunup kendi simgeni seçebilirsin.</div>` : ''}</div>`;
   }
 
   function countriesTab(t, card) {
@@ -603,6 +656,24 @@
   }
 
   // ---------- olaylar ----------
+  let iconTarget = null;
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file'; fileInput.accept = 'image/*'; fileInput.hidden = true;
+  document.body.appendChild(fileInput);
+  fileInput.addEventListener('change', () => {
+    const f = fileInput.files && fileInput.files[0], id = iconTarget;
+    if (!f || !id) return;
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = c.height = 128;
+      const m = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 128, 128);
+      S.custom[id] = c.toDataURL('image/png'); LS.set('customIcons', S.custom);
+      URL.revokeObjectURL(url); render();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
@@ -610,11 +681,12 @@
     else if (d.cur) { if (S.cur !== d.cur) { S.cur = d.cur; LS.set('cur', S.cur); loadAll(); } }
     else if (d.tab) { S.tab = d.tab; render(); if (S.tab === 'countries') loadCountries(); if (S.tab === 'hours') loadGA(); const sc = document.querySelector('.scroll'); if (sc) sc.scrollTop = 0; }
     else if (d.app) { S.app = d.app; render(); if (S.tab === 'hours') loadGA(); }
+    else if (d.icon) { iconTarget = d.icon; fileInput.value = ''; fileInput.click(); }
     else if (d.appOpen) { S.app = d.appOpen; S.tab = 'ozet'; render(); }
     else if (d.theme) { S.theme = d.theme; LS.set('theme', S.theme); render(); }
     else if (d.act === 'themes') { S.showThemes = true; render(); }
     else if (d.act === 'closeThemes') { S.showThemes = false; render(); }
-    else if (d.act === 'refresh') { if (!S.loading) loadAll(); }
+    else if (d.act === 'refresh') { if (!S.loading) loadAll(true); }
     else if (d.act === 'login') login();
     else if (d.act === 'logout') logout();
   });
