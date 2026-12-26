@@ -20,7 +20,8 @@
     theme: LS.get('theme', 'orman'), showThemes: false,
     loading: false, error: '', needLogin: false, updated: null,
     apps: [], daily: {}, lifetime: {}, countries: {}, countriesLoading: false,
-    ga: {}, gaLoading: false, gaProps: null, gaErr: '', gaScope: false
+    ga: {}, gaLoading: false, gaProps: null, gaErr: '', gaScope: false,
+    ads: {}, adsLoading: false, sel: null, goals: LS.get('goals', {}), showGoal: false, alertOff: LS.get('alertOff', '')
   };
 
   // ---------- yardımcılar ----------
@@ -42,10 +43,16 @@
     bugun: { label: 'Bugün', hero: 'Bugünkü kazanç', prevLabel: 'dünle kıyasla', days: 1 },
     dun: { label: 'Dün', hero: 'Dünkü kazanç', prevLabel: 'önceki günle kıyasla', days: 1 },
     hafta: { label: '7 Gün', hero: 'Son 7 günün kazancı', prevLabel: 'önceki 7 günle kıyasla', days: 7 },
-    ay: { label: '30 Gün', hero: 'Son 30 günün kazancı', prevLabel: 'önceki 30 günle kıyasla', days: 30 }
+    ay: { label: '30 Gün', hero: 'Son 30 günün kazancı', prevLabel: 'önceki 30 günle kıyasla', days: 30 },
+    buay: { label: 'Bu ay', hero: 'Bu ayın kazancı', prevLabel: 'geçen ayın aynı gününe göre', get days() { return today0().getDate(); } }
   };
   function ranges(per) {
     const t = today0();
+    if (per === 'buay') {
+      const first = new Date(t.getFullYear(), t.getMonth(), 1), n = t.getDate();
+      const lf = new Date(t.getFullYear(), t.getMonth() - 1, 1), lastLen = new Date(t.getFullYear(), t.getMonth(), 0).getDate();
+      return { start: first, end: t, pStart: lf, pEnd: addDays(lf, Math.min(n, lastLen) - 1) };
+    }
     const off = per === 'dun' ? 1 : 0;
     const n = PERIODS[per].days;
     const end = addDays(t, -off), start = addDays(end, -(n - 1));
@@ -204,7 +211,7 @@
       // Son 60 gün, gün × uygulama
       const t = today0();
       const [dailyRows, lifeRows] = await Promise.all([
-        report(addDays(t, -59), t, ['DATE', 'APP']),
+        report(new Date(Math.min(addDays(t, -59).getTime(), new Date(t.getFullYear(), t.getMonth() - 1, 1).getTime())), t, ['DATE', 'APP']),
         lifetimeRows(t)
       ]);
       const daily = {};
@@ -216,7 +223,7 @@
       });
       const life = {};
       lifeRows.forEach((r) => { const id = r.dim.APP && r.dim.APP.value; if (id) life[id] = add(life[id] || zero(), r.m); });
-      S.apps = apps; S.daily = daily; S.lifetime = life; S.countries = {};
+      S.apps = apps; S.daily = daily; S.lifetime = life; S.countries = {}; S.ads = {};
       S.updated = new Date();
       if (S.app !== 'all' && !apps.find((a) => a.id === S.app)) S.app = 'all';
       // İkonlar arka planda
@@ -225,9 +232,8 @@
       if (e.login) S.needLogin = true; else S.error = e.message || String(e);
     }
     S.loading = false; render();
-    if (S.tab === 'countries') loadCountries();
+    nav();
     S.ga = {}; S.gaErr = '';
-    if (S.tab === 'hours') loadGA();
   }
   async function lifetimeRows(t) {
     // Uzun tarih aralığını yıllara bölerek sorgula (2018'den bugüne).
@@ -253,6 +259,32 @@
     S.countriesLoading = false; render();
   }
 
+
+  function nav() {
+    if (S.tab === 'countries') loadCountries();
+    else if (S.tab === 'ads') loadAds();
+    else if (S.tab === 'hours') loadGA();
+  }
+  async function loadAds() {
+    const key = S.cur + '|' + S.period;
+    if (S.ads[key] || S.adsLoading) return;
+    if (DEMO) { S.ads[key] = demoAds(); render(); return; }
+    S.adsLoading = true; render();
+    try {
+      const r = ranges(S.period);
+      let rows;
+      try { rows = await report(r.start, r.end, ['AD_UNIT', 'FORMAT']); }
+      catch (e) { if (e.login) throw e; rows = await report(r.start, r.end, ['AD_UNIT']); }
+      S.ads[key] = rows.map((x) => {
+        const u = x.dim.AD_UNIT || {}, f = x.dim.FORMAT || {};
+        return { u: u.value, n: u.displayLabel || u.value, f: f.displayLabel || f.value || '', app: x.dim.APP && x.dim.APP.value, m: x.m };
+      }).filter((x) => x.u);
+    } catch (e) {
+      S.ads[key] = [];
+      if (e.login) S.needLogin = true; else S.error = e.message || String(e);
+    }
+    S.adsLoading = false; render();
+  }
 
   // ---------- Firebase (Google Analytics 4) ----------
   // Firebase Analytics verisi GA4 mülklerinde durur. Mülkler Admin API ile bulunur, raporlar Data API ile alınır.
@@ -374,8 +406,8 @@
     ];
     const share = { demo1: [0.50, 0.46], demo4: [0.24, 0.24], demo2: [0.17, 0.19], demo3: [0.09, 0.11] };
     const t = today0(); S.daily = {}; S.lifetime = {};
-    for (let i = 0; i < 60; i++) {
-      const d = addDays(t, -i), base = 3.2 + Math.sin(i * 1.7) * 0.6 + (60 - i) * 0.012;
+    for (let i = 0; i < 70; i++) {
+      const d = addDays(t, -i), base = (3.2 + Math.sin(i * 1.7) * 0.6 + (70 - i) * 0.012) * (i === 1 ? 0.4 : 1);
       const imp = Math.round(base * 120);
       S.daily[ymd(d)] = {};
       for (const id in share) {
@@ -399,6 +431,19 @@
     const ads = adHours.reduce((a, b) => a + b, 0);
     return { props: 1, users: Math.round(140 * Math.sqrt(n) * sc), newUsers: Math.round(30 * n * sc), sessions: Math.round(90 * n * sc), engage: 210 * 90 * n * sc, ads, adHours, userHours, days: n, tzShift: 0 };
   }
+  function demoAds() {
+    const r = ranges(S.period), rows = [];
+    const defs = [['Banner', 'banner', 0.14, 0.52], ['Geçiş', 'interstitial', 0.49, 0.31], ['Ödüllü', 'rewarded', 0.37, 0.17]];
+    S.apps.forEach((a) => {
+      const m = sumDaily(r.start, r.end, a.id);
+      defs.forEach((d) => rows.push({
+        u: a.id + '/' + d[1], n: a.name.replace(/ /g, '_') + '_' + d[0], f: d[1], app: a.id,
+        m: { e: m.e * d[2], imp: Math.round(m.imp * d[3]), clk: Math.round(m.clk * d[3]), req: Math.round(m.req * d[3]), mat: Math.round(m.mat * d[3]) }
+      }));
+    });
+    return rows;
+  }
+
   function demoCountries() {
     const r = ranges(S.period), out = [];
     const C = [['US', 0.34, 0.10], ['DE', 0.22, 0.14], ['GB', 0.12, 0.08], ['TR', 0.11, 0.46], ['NL', 0.08, 0.07], ['FR', 0.07, 0.08], ['JP', 0.06, 0.07]];
@@ -474,31 +519,37 @@
       </div>
       <div style="${card};padding:14px;display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;gap:4px;background:${t.seg};border-radius:${t.rs}px;padding:4px">
-          ${Object.keys(PERIODS).map((k) => `<button data-period="${k}" aria-pressed="${k === S.period}" style="flex:1 1 0;min-width:0;white-space:nowrap;min-height:44px;border:0;border-radius:${Math.max(3, t.rs - 4)}px;font-size:13px;font-weight:700;background:${k === S.period ? t.accent : 'transparent'};color:${k === S.period ? t.onAccent : t.segOff}">${PERIODS[k].label}</button>`).join('')}
+          ${Object.keys(PERIODS).map((k) => `<button data-period="${k}" aria-pressed="${k === S.period}" style="flex:1 1 0;min-width:0;white-space:nowrap;min-height:44px;padding:0 2px;border:0;border-radius:${Math.max(3, t.rs - 4)}px;font-size:12px;font-weight:700;background:${k === S.period ? t.accent : 'transparent'};color:${k === S.period ? t.onAccent : t.segOff}">${PERIODS[k].label}</button>`).join('')}
         </div>
         <div style="display:flex;flex-direction:column;gap:2px">
           <div style="font-size:13px;color:${t.muted}">${P.hero}</div>
           <div style="font-size:40px;font-weight:700;letter-spacing:-0.03em;line-height:1.1;font-family:${t.headStack}">${money(cur.e)}</div>
           <div style="font-size:13px;font-weight:700;color:${delta === null ? t.muted : delta >= 0 ? t.up : t.down}">${delta === null ? '–' : (delta >= 0 ? '▲ +' : '▼ −') + nf(Math.abs(delta * 100), 1) + '%'} <span style="font-weight:400;color:${t.muted}">${P.prevLabel}</span></div>
+          ${heroExtra(t, r)}
         </div>
       </div>
       <div role="tablist" style="display:flex;gap:2px;border-bottom:1px solid ${t.border}">
-        ${[['ozet', 'Özet'], ['apps', 'Uygulamalar'], ['countries', 'Ülkeler'], ['hours', 'Saatler']].map((x) => `<button role="tab" data-tab="${x[0]}" aria-selected="${S.tab === x[0]}" style="flex:1 1 auto;min-width:0;padding:0 4px;white-space:nowrap;min-height:48px;border:0;background:transparent;border-bottom:3px solid ${S.tab === x[0] ? t.accent : 'transparent'};margin-bottom:-1px;font-size:14px;font-weight:700;font-family:${t.headStack};color:${S.tab === x[0] ? t.text : t.muted}">${x[1]}</button>`).join('')}
+        ${[['ozet', 'Özet'], ['apps', 'Uygulamalar'], ['countries', 'Ülkeler'], ['ads', 'Reklamlar'], ['hours', 'Saatler']].map((x) => `<button role="tab" data-tab="${x[0]}" aria-selected="${S.tab === x[0]}" style="flex:1 1 auto;min-width:0;padding:0 4px;white-space:nowrap;min-height:48px;border:0;background:transparent;border-bottom:3px solid ${S.tab === x[0] ? t.accent : 'transparent'};margin-bottom:-1px;font-size:13px;font-weight:700;font-family:${t.headStack};color:${S.tab === x[0] ? t.text : t.muted}">${x[1]}</button>`).join('')}
       </div>
     </div>
     <div class="scroll">`;
 
     if (S.error) h += `<div role="alert" style="${card};padding:14px;font-size:13px;line-height:1.5;color:${t.down}">${esc(S.error)}</div>`;
+    h += alertsView(t, card);
 
     if (S.tab === 'ozet') h += ozet(t, r, card);
     else if (S.tab === 'apps') h += appsTab(t, r, card);
     else if (S.tab === 'countries') h += countriesTab(t, card);
+    else if (S.tab === 'ads') h += adsTab(t, card);
     else h += hoursTab(t, card);
 
     h += `<div style="font-size:12px;line-height:1.5;color:${t.muted};padding:0 4px">Bugünün rakamları tahminidir ve AdMob’dan birkaç saat gecikmeyle gelir.${DEMO ? '' : ` <button data-act="logout" style="border:0;background:transparent;color:${t.muted};text-decoration:underline;padding:0;font-size:12px">Çıkış yap</button>`}</div></div>`;
 
     if (S.showThemes) h += themeSheet(t);
+    if (S.showGoal) h += goalSheet(t);
+    const sc0 = root.querySelector('.scroll'), top0 = sc0 ? sc0.scrollTop : 0;
     root.innerHTML = h;
+    const sc1 = root.querySelector('.scroll'); if (sc1 && top0) sc1.scrollTop = top0;
     const on = root.querySelector('.chips button[aria-pressed="true"]');
     if (on) { const c = on.parentElement; c.scrollLeft = Math.max(0, on.offsetLeft - 20 - c.offsetLeft + 0); }
   }
@@ -530,7 +581,167 @@
         <div style="font-size:12px;color:${t.heroMuted}">${A ? esc(A.name) + (A.platform ? ' (' + esc(A.platform) + ')' : '') + ' · toplam kazanç' : 'Şu ana kadar toplam kazanç'}</div>
         <div style="font-size:26px;font-weight:700;letter-spacing:-0.02em;font-family:${t.headStack}">${money(life.e)}</div>
       </div>
+      ${S.period === 'buay' ? goalCard(t, card) : ''}
+      ${dailyChart(t, r, card)}
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">${tiles}</div>`;
+  }
+
+  const dlabel = (d) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  const FMT = [['rewarded interstitial', 'Ödüllü geçiş'], ['rewarded', 'Ödüllü'], ['interstitial', 'Geçiş reklamı'], ['app open', 'Uygulama açılış'], ['appopen', 'Uygulama açılış'], ['native', 'Yerel'], ['banner', 'Banner']];
+  function fmtName(f, n) {
+    const hit = (txt) => { const s = String(txt || '').toLowerCase().replace(/[_-]/g, ' '); for (const k of FMT) if (s.includes(k[0])) return k[1]; return ''; };
+    return hit(f) || (f ? String(f) : (hit(n) || 'Diğer'));
+  }
+
+  // Ay sonu tahmini: ay başından dünün sonuna kadar olan kazanç + son 7 tam günün ortalaması × kalan günler
+  function forecast() {
+    const t = today0(), dim = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(), dom = t.getDate();
+    const first = new Date(t.getFullYear(), t.getMonth(), 1);
+    const upto = sumDaily(first, addDays(t, -1), 'all').e;
+    const todayE = sumDaily(t, t, 'all').e;
+    let sum = 0, n = 0;
+    for (let i = 1; i <= 7; i++) {
+      const day = S.daily[ymd(addDays(t, -i))];
+      if (!day) continue;
+      let e = 0; for (const id in day) e += day[id].e;
+      sum += e; n++;
+    }
+    const avg = n ? sum / n : 0;
+    return { total: upto + Math.max(todayE, avg) + avg * (dim - dom), avg, dim, dom, soFar: upto + todayE };
+  }
+
+  function heroExtra(t, r) {
+    if (!S.apps.length) return '';
+    let h = '';
+    if (S.period === 'buay') h += `<div style="font-size:13px;color:${t.muted}">Ay sonu tahmini <b style="color:${t.text}">${money(forecast().total)}</b></div>`;
+    h += `<div style="font-size:12px;color:${t.muted}">Son 3 gün kesinleşmedi, biraz düşebilir.</div>`;
+    return h;
+  }
+
+  function alertList() {
+    if (!Object.keys(S.daily).length) return [];
+    const t0 = today0(), y = addDays(t0, -1);
+    const Y = sumDaily(y, y, 'all'), Td = sumDaily(t0, t0, 'all'), B = sumDaily(addDays(t0, -8), addDays(t0, -2), 'all');
+    const out = [];
+    [[Td, 'Bugün'], [Y, 'Dün']].forEach((x) => {
+      const m = x[0];
+      if (m.imp < 20) return;
+      const c = m.clk / m.imp;
+      if (c > 0.08 || (c > 0.04 && B.imp > 0 && c > 3 * B.clk / B.imp)) out.push(x[1] + ' tıklama oranı ' + pctf(c, 1) + ', normalden çok yüksek. Kendi reklamına dokunuyorsan hesabın risk altına girer; test cihazı ve test reklamı kullan.');
+    });
+    if (B.imp >= 200 && Y.imp >= 50) {
+      const avgE = B.e / 7, drop = avgE > 0 && Y.e < avgE * 0.5;
+      if (drop) out.push('Dünkü kazanç (' + money(Y.e) + ') son 7 günün ortalamasının (' + money(avgE) + ') yarısından az.');
+      const be = B.e / B.imp * 1000, ye = Y.e / Y.imp * 1000;
+      if (!drop && be > 0 && ye < be * 0.7) out.push('Dünkü gösterim BGBM ' + money(ye) + ', son 7 günün ortalaması ' + money(be) + '. Belirgin düşüş var.');
+      if (B.req > 0 && Y.req >= 100 && Y.mat / Y.req < B.mat / B.req - 0.1) out.push('Eşleşme oranı dün ' + pctf(Y.mat / Y.req, 0) + ' oldu (önceki 7 gün ' + pctf(B.mat / B.req, 0) + ').');
+    }
+    return out.slice(0, 2);
+  }
+  function alertsView(t, card) {
+    if (S.alertOff === ymd(today0())) return '';
+    const l = alertList();
+    if (!l.length) return '';
+    return `<div role="status" style="${card};border-color:${t.down};padding:12px 4px 12px 14px;display:flex;gap:10px;align-items:flex-start">
+      <span aria-hidden="true" style="flex:none;width:22px;height:22px;border-radius:50%;background:${t.down};color:${t.surface};display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;margin-top:1px">!</span>
+      <div style="flex:1;min-width:0;font-size:13px;line-height:1.5;display:flex;flex-direction:column;gap:6px">${l.map((x) => `<div>${esc(x)}</div>`).join('')}</div>
+      <button data-act="alertOff" aria-label="Uyarıyı bugünlük gizle" style="flex:none;min-width:44px;min-height:44px;margin:-10px 0 -10px 0;border:0;background:transparent;color:${t.muted};font-size:22px;line-height:1">×</button>
+    </div>`;
+  }
+
+  function goalCard(t, card) {
+    const G = S.goals[S.cur] || 0;
+    if (!G) return `<div style="${card};padding:12px 14px 12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <div style="font-size:14px;line-height:1.4;color:${t.muted};min-width:0">Bu ay için kazanç hedefi koy; ilerlemeni ve ay sonu tahminini göster.</div>
+      <button data-act="goal" style="flex:none;min-height:44px;padding:0 16px;border:0;border-radius:${t.rs}px;background:${t.accent};color:${t.onAccent};font-size:14px;font-weight:700">Hedef koy</button></div>`;
+    const f = forecast(), pct = f.soFar / G * 100, left = Math.max(0, G - f.soFar), rem = Math.max(1, f.dim - f.dom + 1);
+    const diff = f.total - G, good = diff >= 0;
+    return `<div style="${card};padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <h2 style="margin:0;font-size:15px;font-weight:700">Aylık hedef</h2>
+        <button data-act="goal" style="min-height:44px;margin:-8px -8px -8px 0;padding:0 8px;border:0;background:transparent;color:${t.muted};font-size:13px;font-weight:600;text-decoration:underline">Değiştir</button>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:22px;font-weight:700;letter-spacing:-0.02em;font-family:${t.headStack}">${money(f.soFar)}</span><span style="font-size:13px;color:${t.muted}">/ ${money(G)} · %${nf(Math.min(pct, 999), 0)}</span></div>
+      ${bar(pct, t, 8)}
+      <div style="font-size:13px;line-height:1.5;color:${t.muted}">${left > 0 ? `Kalan <b style="color:${t.text}">${money(left)}</b> · günde ≈ ${money(left / rem)} gerekiyor` : '<b style="color:' + t.up + '">Hedefe ulaştın ✓</b>'}<br>Bu hızla ay sonu ≈ <b style="color:${t.text}">${money(f.total)}</b> <span style="color:${good ? t.up : t.down};font-weight:700">(hedefin ${money(Math.abs(diff))} ${good ? 'üstünde' : 'altında'})</span></div>
+    </div>`;
+  }
+  function goalSheet(t) {
+    const G = S.goals[S.cur] || '';
+    return `<div style="position:absolute;inset:0;background:rgba(0,0,0,0.45);display:flex;flex-direction:column;justify-content:flex-end;z-index:6">
+      <button data-act="closeGoal" aria-label="Kapat" style="flex:1;border:0;background:transparent"></button>
+      <div role="dialog" aria-label="Aylık hedef" style="background:${t.surface};color:${t.text};border-radius:${t.r}px ${t.r}px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px">
+        <h2 style="margin:0;font-size:18px;font-weight:700;font-family:${t.headStack}">Aylık kazanç hedefi</h2>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:${t.muted}">Hedef (${S.cur === 'TRY' ? '₺' : '$'})
+          <input id="goalInput" type="number" inputmode="decimal" min="0" step="any" value="${G}" placeholder="örn. 3000" style="min-height:52px;border:1px solid ${t.border};border-radius:${t.rs}px;background:${t.bg};color:${t.text};padding:0 14px;font-size:20px;font-weight:700;font-family:inherit"></label>
+        <div style="display:flex;gap:8px">
+          ${G ? `<button data-act="clearGoal" style="min-height:48px;padding:0 16px;border:1px solid ${t.border};border-radius:${t.rs}px;background:transparent;color:${t.text};font-size:14px;font-weight:600">Kaldır</button>` : ''}
+          <button data-act="saveGoal" style="flex:1;min-height:48px;border:0;border-radius:${t.rs}px;background:${t.accent};color:${t.onAccent};font-size:15px;font-weight:700">Kaydet</button>
+        </div>
+        <div style="font-size:12px;color:${t.muted}">Hedef, seçili para birimi için ayrı tutulur (₺ ve $ ayrı).</div>
+      </div>
+    </div>`;
+  }
+
+  function dailyChart(t, r, card) {
+    if (!S.apps.length) return '';
+    const end = r.end, n = S.period === 'ay' ? 30 : S.period === 'buay' ? Math.max(7, end.getDate()) : 7;
+    const start = addDays(end, -(n - 1)), days = [];
+    for (let i = 0; i < n; i++) { const d = addDays(start, i); days.push({ d, k: ymd(d), e: sumDaily(d, d, S.app).e }); }
+    const max = Math.max(0.0001, ...days.map((x) => x.e));
+    const cut = ymd(addDays(today0(), -2));
+    const sel = days.find((x) => x.k === S.sel) || days[days.length - 1];
+    const fresh = days.some((x) => x.k >= cut);
+    const done = days.filter((x) => x.k < cut), pool = done.length ? done : days;
+    const best = pool.reduce((a, b) => (b.e > a.e ? b : a));
+    const avg = days.reduce((s, x) => s + x.e, 0) / n;
+    const bars = days.map((x) => {
+      const on = x.k === sel.k, hgt = Math.max(2, x.e / max * 100);
+      const bg = x.k >= cut ? `repeating-linear-gradient(135deg,${t.accent} 0 3px,transparent 3px 6px)` : t.accent;
+      return `<button data-day="${x.k}" aria-label="${dlabel(x.d)}: ${money(x.e)}" aria-pressed="${on}" style="flex:1 1 0;min-width:0;height:100%;border:0;padding:0;background:transparent;display:flex;align-items:flex-end"><span style="display:block;width:100%;height:${hgt}%;background:${bg};opacity:${on ? 1 : 0.5};border-radius:3px 3px 0 0;${on ? `outline:2px solid ${t.text};outline-offset:1px;` : ''}"></span></button>`;
+    }).join('');
+    return `<div style="${card};padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
+        <h2 style="margin:0;font-size:15px;font-weight:700">Günlük kazanç</h2>
+        <span style="font-size:13px;color:${t.muted};text-align:right"><b style="color:${t.text}">${money(sel.e)}</b> · ${dlabel(sel.d)}${sel.k >= cut ? ' (kesinleşmedi)' : ''}</span>
+      </div>
+      <div role="group" aria-label="Günlük kazanç grafiği" style="display:flex;align-items:stretch;gap:${n > 14 ? 2 : 5}px;height:96px">${bars}</div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:${t.muted}"><span>${dlabel(start)}</span><span>${dlabel(end)}</span></div>
+      <div style="font-size:12px;line-height:1.5;color:${t.muted}">En iyi gün <b style="color:${t.text}">${dlabel(best.d)} · ${money(best.e)}</b> · Ortalama <b style="color:${t.text}">${money(avg)}</b>/gün${fresh ? '<br>Çizgili sütunlar henüz kesinleşmedi.' : ''}</div>
+    </div>`;
+  }
+
+  function adsTab(t, card) {
+    const chips = [{ id: 'all', name: 'Tümü' }].concat(S.apps).map((a) => {
+      const on = S.app === a.id;
+      return `<button data-app="${esc(a.id)}" aria-pressed="${on}" style="flex:none;min-height:36px;padding:0 12px;border:1px solid ${on ? t.accent : t.border};border-radius:999px;background:${on ? t.accent : t.surface};color:${on ? t.onAccent : t.text};font-size:13px;font-weight:600;white-space:nowrap">${esc(a.name)}${a.platform ? ' · ' + esc(a.platform) : ''}</button>`;
+    }).join('');
+    const data = S.ads[S.cur + '|' + S.period];
+    const box = (inner) => `<div style="${card};padding:18px;display:flex;flex-direction:column;gap:14px">${inner}</div>`;
+    const muted = (x) => `<div style="font-size:14px;color:${t.muted}">${x}</div>`;
+    if (!data) return `<div class="chips">${chips}</div>${box(muted('Yükleniyor…'))}`;
+    const rows = data.filter((x) => S.app === 'all' || !x.app || x.app === S.app);
+    if (!rows.length) return `<div class="chips">${chips}</div>${box(muted('Bu dönemde reklam birimi verisi yok.'))}`;
+    const agg = {}, tot = zero();
+    rows.forEach((x) => { const k = fmtName(x.f, x.n); agg[k] = add(agg[k] || zero(), x.m); add(tot, x.m); });
+    const fr = Object.keys(agg).map((k) => ({ k, m: agg[k] })).sort((a, b) => b.m.e - a.m.e);
+    const ecpm = (m) => (m.imp ? money(m.e / m.imp * 1000) : '–');
+    const fmtCard = box(`<h2 style="margin:0;font-size:15px;font-weight:700">Reklam biçimi</h2>` + fr.map((x) => `
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="font-size:15px;font-weight:600">${esc(x.k)}</span><span style="font-size:15px;font-weight:700;flex:none">${money(x.m.e)}</span></div>
+        ${bar(tot.e ? x.m.e / tot.e * 100 : 0, t, 6)}
+        <div style="font-size:12px;color:${t.muted}">%${nf(tot.e ? x.m.e / tot.e * 100 : 0, 0)} pay · BGBM ${ecpm(x.m)} · ${nf(x.m.imp, 0)} gösterim</div>
+      </div>`).join(''));
+    const units = rows.slice().sort((a, b) => b.m.e - a.m.e || b.m.imp - a.m.imp).slice(0, 30);
+    const unitCard = box(`<h2 style="margin:0;font-size:15px;font-weight:700">Reklam birimleri</h2>` + units.map((x) => {
+      const a = S.apps.find((o) => o.id === x.app);
+      return `<div style="display:flex;align-items:center;gap:10px">${a ? appIcon(a, 32, t, false) : ''}
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><span style="min-width:0;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)}</span><span style="font-size:14px;font-weight:700;flex:none">${money(x.m.e)}</span></div>
+          <div style="font-size:12px;color:${t.muted};overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(fmtName(x.f, x.n))}${a && a.platform ? ' · ' + esc(a.platform) : ''} · BGBM ${ecpm(x.m)} · ${nf(x.m.imp, 0)} gösterim</div>
+        </div></div>`;
+    }).join(''));
+    return `<div class="chips">${chips}</div>${fmtCard}${unitCard}`;
   }
 
   function bar(pct, t, h) {
@@ -678,16 +889,26 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
-    if (d.period) { S.period = d.period; render(); if (S.tab === 'countries') loadCountries(); if (S.tab === 'hours') loadGA(); }
+    if (d.period) { S.period = d.period; S.sel = null; render(); nav(); }
     else if (d.cur) { if (S.cur !== d.cur) { S.cur = d.cur; LS.set('cur', S.cur); loadAll(); } }
-    else if (d.tab) { S.tab = d.tab; render(); if (S.tab === 'countries') loadCountries(); if (S.tab === 'hours') loadGA(); const sc = document.querySelector('.scroll'); if (sc) sc.scrollTop = 0; }
+    else if (d.tab) { S.tab = d.tab; render(); nav(); const sc = document.querySelector('.scroll'); if (sc) sc.scrollTop = 0; }
     else if (d.app) { S.app = d.app; render(); if (S.tab === 'hours') loadGA(); }
+    else if (d.day) { S.sel = d.day; render(); }
     else if (d.icon) { iconTarget = d.icon; fileInput.value = ''; fileInput.click(); }
     else if (d.appOpen) { S.app = d.appOpen; S.tab = 'ozet'; render(); }
     else if (d.theme) { S.theme = d.theme; LS.set('theme', S.theme); render(); }
     else if (d.act === 'themes') { S.showThemes = true; render(); }
     else if (d.act === 'closeThemes') { S.showThemes = false; render(); }
     else if (d.act === 'refresh') { if (!S.loading) loadAll(true); }
+    else if (d.act === 'goal') { S.showGoal = true; render(); }
+    else if (d.act === 'closeGoal') { S.showGoal = false; render(); }
+    else if (d.act === 'saveGoal') {
+      const i = document.getElementById('goalInput'), v = i ? parseFloat(String(i.value).replace(',', '.')) : 0;
+      if (v > 0) S.goals[S.cur] = v; else delete S.goals[S.cur];
+      LS.set('goals', S.goals); S.showGoal = false; render();
+    }
+    else if (d.act === 'clearGoal') { delete S.goals[S.cur]; LS.set('goals', S.goals); S.showGoal = false; render(); }
+    else if (d.act === 'alertOff') { S.alertOff = ymd(today0()); LS.set('alertOff', S.alertOff); render(); }
     else if (d.act === 'login') login();
     else if (d.act === 'logout') logout();
   });
