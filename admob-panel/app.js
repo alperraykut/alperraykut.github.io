@@ -275,7 +275,7 @@
     return j;
   }
   const AD_EVENTS = ['ad_interstitial', 'ad_rewarded'];
-  const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/akademi/g, 'academy').replace(/ş/g, 's').replace(/[^a-z0-9]/g, '');
+  const norm = (s) => String(s || '').toLocaleLowerCase('tr-TR').replace(/akademi/g, 'academy').replace(/ş/g, 's').replace(/[^a-z0-9]/g, '').replace(/susi/g, 'sushi');
   // Saat dilimi farkı (saat): mülkün saatleri cihaz saatine çevrilir
   function tzOffsetH(tz) {
     try {
@@ -326,7 +326,7 @@
       await Promise.all(tg.props.map(async (p) => {
         const reqs = [
           { dateRanges: dr, metrics: [{ name: 'activeUsers' }, { name: 'newUsers' }, { name: 'sessions' }, { name: 'userEngagementDuration' }], dimensionFilter: withPlat(null) },
-          { dateRanges: dr, dimensions: [{ name: 'hour' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }], dimensionFilter: withPlat({ filter: { fieldName: 'eventName', inListFilter: { values: AD_EVENTS } } }), limit: 200 },
+          { dateRanges: dr, dimensions: [{ name: 'hour' }, { name: 'eventName' }], metrics: [{ name: 'eventCount' }], dimensionFilter: withPlat({ filter: { fieldName: 'eventName', inListFilter: { values: AD_EVENTS.concat('ad_impression') } } }), limit: 200 },
           { dateRanges: dr, dimensions: [{ name: 'hour' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 50 },
           { dateRanges: dr, dimensions: [{ name: 'date' }], metrics: [{ name: 'activeUsers' }], dimensionFilter: withPlat(null), limit: 400 }
         ].map((q) => { if (!q.dimensionFilter) delete q.dimensionFilter; return q; });
@@ -338,11 +338,12 @@
         const sh = p.tz ? tzOffsetH(p.tz) : 0; res.tzShift = sh;
         const put = (arr, rp) => ((rp && rp.rows) || []).forEach((row) => { const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; arr[h] += num(row, 0); });
         // Reklam: oyunun kendi olayları (ad_interstitial + ad_rewarded). SDK'nın ad_impression olayı aynı reklamları
-        // ikinci kez sayacağı ve geçmiş günlerde olmadığı için dahil edilmez (tutarlı seri).
+        // ikinci kez sayacağı için yalnızca oyun kendi olaylarını göndermiyorsa kullanılır (Sushi 1.0.4).
         const adRows = (rep[1] && rep[1].rows) || [];
+        const own = adRows.some((row) => AD_EVENTS.indexOf(row.dimensionValues[1].value) >= 0);
         adRows.forEach((row) => {
           const en = row.dimensionValues[1].value;
-          if (en === 'ad_impression') return;
+          if (own && en === 'ad_impression') return;
           const h = (Number(row.dimensionValues[0].value) + sh + 24) % 24; res.adHours[h] += num(row, 0);
         });
         put(res.userHours, rep[2]);
