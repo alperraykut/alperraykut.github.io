@@ -104,3 +104,6 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 .won .cd{animation-duration:.6s}.won .cd:nth-child(2){animation-delay:.15s}.won .cd:nth-child(3){animation-delay:.3s}.won h1{font-size:4.4em;color:var(--lamp);animation:wide 1s .5s both}.won .big{animation:up .6s 1.6s both}.three.won{align-content:end;padding-bottom:12cqh;gap:.9em}
 .rg{color:var(--lamp);animation:rg .5s 6 alternate ease-in-out}@keyframes rg{to{transform:scale(1.07);text-shadow:0 0 24px #ffb84d}}
 .ov .rq{position:absolute;top:5.2em;right:1em;z-index:5;width:15em;background:#0a1226f0;border-radius:1.2em;padding:1em;display:grid;gap:.5em;justify-items:center;animation:up .35s both}.ov .rq[hidden]{display:none}.rq .qr{width:100%;padding:.8em}.rq b{font:1.9em/1 "Yeseva One",serif;letter-spacing:.14em}.rq span{font-weight:600;color:var(--dim)}
+.t{overflow:visible}.t .pp.no{top:auto;bottom:24px;left:3px}.t .pp.no i{width:20px;margin-right:-9px}.t .pp.no .a{box-shadow:0 0 0 2px #ff5a48}
+.med{width:3.5em}.med .a{width:3em;margin:auto}.med.on{width:4.6em}.med.on .a{width:4.3em}.med b{font-size:.9em;margin-top:.3em}.seat b{font-size:.9em}
+.cd{width:10em}.cd b{font-size:1.32em}.sm .cd{width:6.4em}.sm .cd b{font-size:1em}
