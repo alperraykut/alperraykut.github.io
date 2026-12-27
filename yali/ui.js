@@ -70,7 +70,7 @@ function TV(el){
     else if(!st.classList.contains("off")){if(o.live!=live0&&st.querySelector(".live"))st.querySelector(".live").innerHTML=live0=o.live||"";if(o.side!=side0&&st.querySelector(".side"))st.querySelector(".side").innerHTML=side0=o.side}
     const nk=G.gid+G.players.map(p=>p.tok).join();if(nk!=sk){sk=nk;strip.innerHTML=G.players.map(p=>`<div class="med">${face(p.s)}<b>${esc(p.name)}</b></div>`).join("")}
     [...strip.children].forEach((m,i)=>{const p=G.players[i];m.classList.toggle("on",i==G.turn);m.classList.toggle("out",!!p.out);const o=["refute","after"].includes(s)&&G.sug?G.sug.pass.indexOf(i):-1;m.classList.toggle("no",o>=0);if(o>=0)m.style.setProperty("--o",o);m.classList.toggle("w",s=="refute"&&!!G.sug?.wait.includes(i))});
-    const c=(E.human()?`<button data-a="skip" aria-label="Sırayı geç" title="Bekleneni geç">${I.skip}</button>`:"")+(G.phase=="play"&&G.demo?`<button data-a="ff" aria-label="Hızlandır" aria-pressed="${E.SP.v<1}">${I.ff}</button>`:"")+`<button data-a="snd" aria-label="Ses">${Snd.on?I.snd:I.mute}</button>`+(G.demo?"":`<button data-a="fs" aria-label="Tam ekran">${I.fs}</button>`)+(G.phase!="lobby"?`<button data-a="new" aria-label="Oyunu bitir">${I.x}</button>`:"");if(c!=ctl0)ctl.innerHTML=ctl0=c;
+    const c=(E.human()?`<button data-a="skip" aria-label="Sırayı geç" title="Bekleneni geç">${I.skip}</button>`:"")+(G.phase=="play"&&G.demo?`<button data-a="ff" aria-label="Hızlandır" aria-pressed="${E.SP.v<1}">${I.ff}</button>`:"")+`<button data-a="snd" aria-label="Ses">${Snd.on?I.snd:I.mute}</button>`+(G.demo?"":`<button data-a="fs" aria-label="Tam ekran">${I.fs}</button>`)+(G.phase!="lobby"||!G.demo&&G.players.length?`<button data-a="new" aria-label="${G.phase=="lobby"?"Yeni oda aç":"Oyunu bitir"}" title="${G.phase=="lobby"?"Yeni oda aç":"Oyunu bitir"}">${I.x}</button>`:"");if(c!=ctl0)ctl.innerHTML=ctl0=c;
     const sn=[G.gid,G.phase,s,G.round].join();if(sn!=snd){const had=snd;snd=sn;if(had){if(s=="open")Snd.bell();if(s=="intro")Snd.turn();if(s=="rolling")Snd.dice();if(s=="scene")Snd.card();if(s=="after"&&G.sug.refs.length)Snd.card(1);if(s=="accuse")Snd.sus();if(s=="verdict")Snd.bad();if(G.phase=="end")Snd.win()}}
     scene?.sync(G)}
   let armed=0;
@@ -78,7 +78,7 @@ function TV(el){
     if(b.dataset.opt)E.setOpt({[b.dataset.opt]:b.dataset.opt=="sure"?+b.dataset.v:b.dataset.v});
     if(a=="start")E.start();if(a=="bot")E.addBot();if(a=="unbot")E.dropBot();if(a=="again")E.again();
     if(a=="skip"&&E.human())E.auto();if(a=="snd")Snd.toggle();if(a=="ff")E.SP.v=E.SP.v<1?1:.35;
-    if(a=="new"){if(Date.now()-armed>2500){armed=Date.now();b.style.background="#c8402f";setTimeout(()=>b.style.background="",2500);return}E.again()}
+    if(a=="new"){if(Date.now()-armed>2500){armed=Date.now();b.style.background="#c8402f";setTimeout(()=>b.style.background="",2500);return}if(G.phase=="lobby"&&!G.demo){store.set(HK,null);return location.reload()}E.again()}
     if(a=="fs"){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch?.(()=>{});return}
     E.commit()});
   setInterval(()=>{const G=E.G,bar=$(".bar");if(!G||G.phase!="play")return bar.style.width=0;
