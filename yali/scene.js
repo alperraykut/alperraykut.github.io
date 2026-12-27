@@ -198,7 +198,7 @@ function label(t){const c=document.createElement('canvas');c.width=512;c.height=
 function softTex(a,b){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,a,64,64,64);g.addColorStop(0,b);g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)}
 function dieMesh(){const PIP={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
   const m=[3,4,5,2,1,6].map(v=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#c9b48c';x.fillRect(0,0,128,128);x.fillStyle='#efe3c8';x.beginPath();x.roundRect(4,4,120,120,24);x.fill();x.fillStyle=v==1?'#b3272d':'#2a1c24';for(const k of PIP[v]){x.beginPath();x.arc(32+k%3*32,32+(k/3|0)*32,v==1?17:12,0,7);x.fill()}
-    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshLambertMaterial({map:t,depthTest:true,fog:false})});
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return new THREE.MeshLambertMaterial({map:t,emissive:'#fff',emissiveMap:t,emissiveIntensity:.42,fog:false})});
   const d=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),m);d.visible=false;return d}
 const FACE={1:[0,0],6:[0,Math.PI],5:[Math.PI/2,0],2:[-Math.PI/2,0],3:[0,-Math.PI/2],4:[0,Math.PI/2]};
 
@@ -266,7 +266,7 @@ export function createScene(canvas,opt={}){
     if(s=='accuse'||s=='verdict'){if(me){gp.set(me.x-.7+kt*.07,1.95,me.z+2.9*Math.sqrt(f));gl.set(me.x,.62,me.z);return 1.3}}
     if(['ask','scene','refute','after'].includes(s)&&me){orbit(RC(G.players[G.turn].at),5.6,4.3,.13,.65);return 1.3}
     over();return 1.35}
-  const COLK=new THREE.Color(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),ax=[V(1,.7,.3).normalize(),V(-.5,1,.6).normalize()];
+  const COLK=new THREE.Color(),FZ=V(0,0,1),DV=V(0,0,0),QT=new THREE.Quaternion(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),ax=[V(1,.7,.3).normalize(),V(-.5,1,.6).normalize()];
   function frame(dt,paint=true){clock+=dt;kt+=dt/Math.max(SP.v,.35);const sp=1/SP.v,s=G?.sub,play=G?.phase=='play';
     wat.material.uniforms.t.value=clock;
     for(let i=0;i<SNOW;i++){sp_(i,dt)}sg.attributes.position.needsUpdate=true;
@@ -280,7 +280,7 @@ export function createScene(canvas,opt={}){
     lamps.forEach((l,r)=>{const g=roofT<.4?0:sus?2:dark?3:pickN?(can(r)?10:4):act<0?11:r==act?7.5:4.5;l.intensity+=(g*(1+Math.sin(clock*7+r*2)*.03+Math.sin(clock*13+r)*.02)-l.intensity)*Math.min(1,dt*2.5)});
     hemi.intensity+=((sus?.22:dark?.3:pickN?.6:act>=0?.5:.85)-hemi.intensity)*Math.min(1,dt*2);
     {const p=P[G?.turn]?.o.position,on=play&&(act>=0||sus||dark||s=='intro'||s=='roll')&&p,c=act>=0&&play?RC(act):p,k=on?(sus?34:dark?26:act>=0?19:12):won?24:0;kl.intensity+=(k-kl.intensity)*Math.min(1,dt*2.2);kl.color.lerp(COLK.set(dark?'#ff5a3c':sus?'#ffe9c4':'#ffd9a0'),Math.min(1,dt*3));const t=won?RC(G.sol[2]):c;if(t){kl.position.set(t.x-2.2,7.6,t.z+3.2);kl.target.position.set(t.x,.3,t.z+(act>=0?.1:0))}}
-    names.forEach((n,r)=>{let on=play&&(s=='open'&&kt>4||s=='rolling'||s=='pick'||s=='walk')?1:0;if(on&&pickN)on=can(r)?0:.2;n.material.opacity+=(on-n.material.opacity)*Math.min(1,dt*3);const f=Math.max(1,.9/cam.aspect);n.scale.set(4.6*f,.86*f,1);const H=hot[r],g=pickN&&can(r)||play&&s=='walk'&&r==G.goal?1:0,z=(1+.05*Math.sin(clock*4))*f*(.7+.3*H.material.opacity);H.material.opacity+=(g-H.material.opacity)*Math.min(1,dt*5);H.visible=H.material.opacity>.02;H.scale.set(5.6*z,1.4*z,1);if(g&&!pickN)n.material.opacity*=.8});
+    names.forEach((n,r)=>{let on=play&&(s=='open'&&kt>4||s=='rolling'&&kt<.25||s=='pick'||s=='walk')?1:0;if(on&&pickN)on=can(r)?0:.2;n.material.opacity+=(on-n.material.opacity)*Math.min(1,dt*3);const f=Math.max(1,.9/cam.aspect);n.scale.set(4.6*f,.86*f,1);const H=hot[r],g=pickN&&can(r)||play&&s=='walk'&&r==G.goal?1:0,z=(1+.05*Math.sin(clock*4))*f*(.7+.3*H.material.opacity);H.material.opacity+=(g-H.material.opacity)*Math.min(1,dt*5);H.visible=H.material.opacity>.02;H.scale.set(5.6*z,1.4*z,1);if(g&&!pickN)n.material.opacity*=.8});
     hi.forEach((m,r)=>{const a=pickN&&can(r),w=play&&s=='walk'&&r==G.goal,pu=.5+.5*Math.sin(clock*3.5),k=Math.min(1,dt*4);m.material.opacity+=((a?.13+.09*pu:w?.12:0)-m.material.opacity)*k;const e=m.userData.e.material;e.opacity+=((a?.65+.35*pu:w?.6:0)-e.opacity)*k});
     // buhar, fıskiye, toz, havai fişek
     {const S=steam.geometry.attributes.position,J=jets.geometry.attributes.position,U=dust.geometry.attributes.position;
@@ -298,11 +298,12 @@ export function createScene(canvas,opt={}){
     const me=play&&P[G.turn]?.o;ring.visible=!!me;beam.visible=!!me&&['rolling','pick','walk'].includes(s);if(me){ring.position.set(me.position.x,.19,me.position.z);ring.scale.setScalar(1+Math.sin(clock*4)*.07);ring.material.color.set(dark?'#ff4a3a':'#ffe08a');beam.position.copy(ring.position);beam.material.color.copy(ring.material.color);spot.position.set(me.position.x+.7,2,me.position.z+1.7)}
     spot.intensity+=((me?(dark?9:sus?9:s=='intro'||s=='roll'?6:3):0)-spot.intensity)*Math.min(1,dt*3);spot.color.set(dark?'#ff6a4a':'#fff0d0');
     // zarlar
-    const dOn=play&&dv&&(s=='rolling'||s=='pick');dlamp.intensity+=((dOn?11:0)-dlamp.intensity)*Math.min(1,dt*6);
+    const dOn=play&&dv&&(s=='rolling'||s=='pick');dlamp.intensity+=((dOn?4.5:0)-dlamp.intensity)*Math.min(1,dt*6);
     dice.forEach((d,i)=>{const on=dOn&&i<dv.length;if(!on){d.scale.multiplyScalar(1-Math.min(1,dt*6));if(d.scale.x<.05)d.visible=false;return}
       const k=s=='pick'?1:cl((kt-i*.12)/2),u=1-Math.pow(1-k,3),n=dv.length,hw=Math.tan(.35)*7*cam.aspect,fx=(n>1?(i?.75:-.75):0),up=s=='pick'?cl(kt/.8):0;
       d.visible=true;d.scale.setScalar(1-.62*ease(up));d.position.set((hw+1)*(1-u)+fx*(1-.55*ease(up))-(hw-.72)*ease(up),(1-u)*2.500+Math.abs(Math.cos(u*Math.PI*2.5))*(1-u)*2.200-.1+ease(up)*2.05,-7);
-      const [rx,ry]=FACE[dv[i]];Q.setFromEuler(new THREE.Euler(rx,ry,0));Q2.setFromAxisAngle(ax[i],(1-u)*17);d.quaternion.copy(new THREE.Quaternion().setFromEuler(new THREE.Euler(.3,(i?-.3:.3),0)).multiply(Q2).multiply(Q))});
+      const [rx,ry]=FACE[dv[i]];Q.setFromEuler(new THREE.Euler(rx,ry,0));Q2.setFromAxisAngle(ax[i],(1-u)*17);const tl=.13*(1-ease(up)),L=d.position; // köşede dururken yüzü tam kameraya döner, yan yüz görünmez
+      d.quaternion.setFromUnitVectors(FZ,DV.set(-L.x,-L.y,-L.z).normalize()).multiply(QT.setFromEuler(new THREE.Euler(tl,(i?-tl:tl),0))).multiply(Q2).multiply(Q)});
     const r=shot(),a=1-Math.exp(-dt*r*Math.min(sp,2.5));eye.lerp(gp,a);look.lerp(gl,a);cam.position.copy(eye);cam.lookAt(look);
     if(paint)comp?comp.render(dt):rd.render(sc,cam)}
   const sp_=(i,dt)=>{const j=i*3,v=sv[i];sp[j+1]-=v[0]*dt*1.3;sp[j]+=Math.sin(clock*.8+v[1])*dt*.5;if(sp[j+1]<-1)sp[j+1]=26};

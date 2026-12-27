@@ -64,9 +64,9 @@ function TV(el,X={}){
   Snd.wind();
   el.innerHTML=`<canvas></canvas><div class="ov"><div class="vig"></div><i class="bar"></i><div class="stage"></div><div class="strip"></div><div class="kn"></div><button class="rq" data-a="qr" hidden></button><div class="ctl"></div></div>`;
   const $=q=>el.querySelector(q),ov=$(".ov"),st=$(".stage"),strip=$(".strip"),ctl=$(".ctl");let k0=null,live0="",side0="",sk="",tm=0,snd="",scene=null,ctl0="",kn0="";
-  import('./scene.js?v=11').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
+  import('./scene.js?v=13').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
   function draw(){const G=E.G,o=stage(G),s=G.sub,cine=["scene","accuse","verdict","open"].includes(s)&&G.phase=="play"||G.phase=="end";
-    ov.classList.toggle("cine",cine);ov.classList.toggle("nostrip",G.phase!="play");ov.classList.toggle("dark",s=="verdict");ov.classList.toggle("sus",s=="accuse");
+    ov.classList.toggle("cine",cine);ov.classList.toggle("nostrip",G.phase!="play");ov.classList.toggle("dark",s=="verdict");ov.classList.toggle("sus",s=="accuse");ov.classList.toggle("clr",s=="rolling"||s=="pick");
     const fill=()=>{st.className="stage "+o.c;st.innerHTML=o.side!=null?`<div>${o.h}<div class="live">${o.live}</div></div><div class="side">${o.side}</div>`:o.h+`<div class="live">${o.live||""}</div>`;live0=o.live;side0=o.side};
     if(o.k!=k0){const had=k0!=null;k0=o.k;clearTimeout(tm);if(had){st.classList.add("off");tm=setTimeout(fill,380*E.SP.v)}else fill()}
     else if(!st.classList.contains("off")){if(o.live!=live0&&st.querySelector(".live"))st.querySelector(".live").innerHTML=live0=o.live||"";if(o.side!=side0&&st.querySelector(".side"))st.querySelector(".side").innerHTML=side0=o.side}

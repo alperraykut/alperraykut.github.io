@@ -108,3 +108,4 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 .med{width:3.5em}.med .a{width:3em;margin:auto}.med.on{width:4.6em}.med.on .a{width:4.3em}.med b{font-size:.9em;margin-top:.3em}.seat b{font-size:.9em}
 .cd{width:10em}.cd b{font-size:1.32em}.sm .cd{width:6.4em}.sm .cd b{font-size:1em}
 .sumc{align-content:start;justify-items:start;padding:20cqh 0 0}.sumc .sumd{font-size:3.4em;width:28.2cqh;text-align:center}
+.vig{transition:opacity .6s,background 1s}.clr .vig{opacity:.15}
