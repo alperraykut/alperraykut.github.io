@@ -30,7 +30,7 @@ export const steps=(a,b)=>route(a,b).length-1;
 export let G=null;export const setG=g=>G=g;
 export const SP={v:1};
 let onCommit=()=>{};export const hook=f=>onCommit=f;
-export const fresh=demo=>({at:Date.now(),n:0,demo,code:Array.from({length:4},()=>pick([..."ABCDEFGHKLMNPRSTUVYZ"])).join(""),gid:rid(6),phase:"lobby",opt:{mode:"klasik",sure:0},players:[],log:[]});
+export const fresh=demo=>({at:Date.now(),n:0,demo,code:Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>"ABCDEFGHKLMNPRSTUVYZ"[b%20]).join(""),gid:rid(6),phase:"lobby",opt:{mode:"klasik",sure:0},players:[],log:[]});
 export function commit(){G.at=Date.now();G.n++;onCommit()}
 const go=(sub,ms)=>{G.sub=sub;G.span=ms*SP.v;G.dl=ms?Date.now()+G.span:0};
 const wait=(sub,i,bot)=>{const h=!G.players[i].bot;G.human=h;go(sub,h?0:bot);if(h&&G.opt.sure){G.span=G.opt.sure*1000;G.dl=Date.now()+G.span}};
