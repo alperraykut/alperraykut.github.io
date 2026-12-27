@@ -241,6 +241,8 @@ async function tvMain(N){ // TV: oyunu yönetir. Odayı sunucu kuralları gereğ
       N.on(`rooms/${code}/on`,d=>{online=d||{};draw()})];
     E.commit()}
   await new Promise(r=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js";s.onload=s.onerror=r;document.head.append(s)});
+  // aynı odayı iki sekme birden yönetmesin
+  if(navigator.locks&&!await new Promise(r=>navigator.locks.request("yali-tv",{ifAvailable:true},l=>{r(!!l);return l&&new Promise(()=>{})}).catch(()=>r(true)))){gate={m:"Oyun başka bir sekmede açık. Burayı kapatıp oradan devam et."};return draw()}
   const u=await N.user(),g=saved(false);
   if(!u||u.anon)await door();
   else if(g){E.setG(g);resume();await openRoom(false).catch(()=>{gate={b:"Oda aç"};E.setG(E.fresh(false))})}
