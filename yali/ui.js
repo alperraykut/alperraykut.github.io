@@ -10,6 +10,8 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const first=i=>S[i].split(" ")[1];
 
+const PAIR=(new URLSearchParams(location.search).get("tv")||"").replace(/[^A-Za-z0-9]/g,"");
+const pin=u=>{let h=7;for(const c of u)h=(h*31+c.charCodeAt(0))>>>0;return String(h%9000+1000)}; // iki ekranda aynı çıkan 4 haneli eşleşme kodu
 const ROOM=(new URLSearchParams(location.search).get("oda")||"").toUpperCase().replace(/[^A-Z]/g,"");
 
 // ---------- Ses: hepsi tarayıcıda üretilir ----------
@@ -40,7 +42,7 @@ function stage(G){ // {k: sahne anahtarı, c: sınıf, h: içerik, live: sahne d
   const n=G.players,s=G.sub,p=n[G.turn];
   if(G.phase=="lobby"){const seats=Array.from({length:MAX},(_,i)=>n[i]?`<div class="seat">${face(n[i].s)}<b>${esc(n[i].name)}</b></div>`:G.demo?"":`<div class="seat"><i></i><b>&nbsp;</b></div>`).join("");
     if(G.demo)return{k:"lob",c:"title",h:"<h1>Yalıda Gece Yarısı</h1>",live:`<div class="seats">${seats}</div>`};
-    if(gate)return{k:"gate",c:"lob",h:"<h1>Yalıda Gece Yarısı</h1>",live:"",side:`<div class="set">${gate.m?`<p class="gm">${gate.m}</p>`:""}${gate.b?`<button class="big" data-a="gate">${gate.b}</button>`:""}</div>`};
+    if(gate)return{k:"gate",c:"lob",h:"<h1>Yalıda Gece Yarısı</h1>",live:"",side:`<div class="set">${gate.q?`<div class="qr">${gate.q}</div><div class="code">${gate.c}</div>`:""}${gate.m?`<p class="gm">${gate.m}</p>`:""}${gate.b?`<button class="big" data-a="gate">${gate.b}</button>`:""}</div>`};
     return{k:"lob"+G.code,c:"lob",h:"<h1>Yalıda Gece Yarısı</h1>",live:`<div class="seats">${seats}</div>`,side:`<div class="qr">${qrSvg}</div><div class="code">${G.code}</div><div class="set">${settings(G.opt)}<div class="seg"><button data-a="unbot">− Bot</button><button data-a="bot">+ Bot</button></div><button class="big" data-a="start" ${n.length<MIN?"disabled":""}>${n.length<MIN?`${n.length} / ${MIN}`:"Başlat"}</button></div>`}}
   if(G.phase=="end")return{k:"end",c:"three endc slow",h:`${three({s:G.sol[0],w:G.sol[1],r:G.sol[2]})}<h1>${G.win<0?"Katil kaçtı":esc(n[G.win].name)+" çözdü"}</h1><button class="big" data-a="again">Tekrar</button>`};
   const id=s+G.round;
@@ -172,7 +174,7 @@ if(!LIVE){
   E.setG(saved(true)||E.fresh(true));resume();
   const draw=TV(app.querySelector(".tv")),ph=Phone(app.querySelector(".ph"),a=>{E.act(ME,a);if(a.t=="join")while(E.G.players.length<MIN){E.addBot();E.commit()}});
   E.hook(()=>{store.set(HK,E.G);draw();const i=E.G.players.findIndex(p=>p.tok==ME);ph(E.pub(),i<0?null:E.priv(i))});E.commit();
-}else import(window.__live||"./net.js?v=5").then(ROOM?guest:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
+}else import(window.__live||"./net.js?v=5").then(ROOM?guest:PAIR?pairTV:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
 
 async function guest(N){ // telefon: önce kapıyı çalar, izin verilince oyuna bağlanır
   app.innerHTML=`<div class="ph solo"></div>`;const b=`rooms/${ROOM}`,O={net:1};
@@ -190,15 +192,24 @@ async function guest(N){ // telefon: önce kapıyı çalar, izin verilince oyuna
       subs=[N.on(`${b}/pub`,d=>{P=d?JSON.parse(d):null;if(!d)gone=true;draw()},()=>{gone=true;P=null;draw()}),N.on(`${b}/priv/${me}`,d=>{V=d?JSON.parse(d):null;draw()})];N.here(`${b}/on/${me}`)}
     else{lob();lob=watchLob()}draw()})}
 
+async function pairTV(N){ // sahibinin telefonu: TV'ye 12 saatlik oda açma izni verir
+  app.innerHTML=`<div class="ph solo"></div>`;const el=app.firstChild,show=(t,p,b,k)=>el.innerHTML=`<main><div class="wt"><h2>${t}</h2>${k?`<div class="code">${k}</div>`:""}<p>${p}</p></div>${b?`<button class="go">${b}</button>`:""}</main>`;
+  const ask=()=>show("TV'yi aç","TV'de de bu sayı yazıyorsa onayla","Bu TV'yi aç",pin(PAIR));let u=await N.user();
+  if(!u||u.anon)show("TV'yi aç","Önce kendi hesabınla gir","Google ile giriş");else ask();
+  el.onclick=async e=>{const b=e.target.closest(".go");if(!b)return;b.disabled=true;
+    if(!u||u.anon){try{await N.google();u=await N.user();ask()}catch{show("Giriş tamamlanmadı","Tekrar dene","Google ile giriş")}return}
+    try{await N.upd("tv",{[PAIR]:Date.now()+12*36e5});show("TV açıldı","Şimdi TV'deki yeni QR'ı okutup oyuna katıl")}
+    catch{await N.out();u=null;show("Bu hesap açamaz","Oyunun sahibi olan hesapla gir","Google ile giriş")}}}
+
 async function tvMain(N){ // TV: oyunu yönetir. Odayı sunucu kuralları gereği sadece sahibinin Google hesabı açabilir
   app.innerHTML=`<div class="full"><div class="tv"></div></div>`;
-  let live=false,code="",subs=[],K={},online={};const seen=new Set();
+  let live=false,paired=false,code="",subs=[],K={},online={};const seen=new Set();
   E.setG(E.fresh(false));gate={m:"Yükleniyor"};
   const hostP=()=>E.G.players.find(p=>p.host),list=()=>Object.entries(K).slice(0,12).map(([u,k])=>{const p=k.c!=null&&E.G.players.find(p=>p.s==k.c&&!p.bot);return k.c!=null?p&&{u,name:p.name,s:p.s,back:1,host:!!p.host}:E.G.phase=="lobby"&&{u,name:k.name||S[k.s]?.split(" ")[1]||"Misafir",s:S[k.s]?k.s:0}}).filter(Boolean);
   const alone=()=>{const h=hostP();return !h||online[h.tok]===false}; // kurucunun telefonu yoksa onay TV'de çıkar
   const X={knocks:()=>live?list().filter(k=>alone()||k.host):[],
-    async gate(){const u=await N.user();try{if(!u||u.anon)await N.google();await openRoom(true)}catch(e){gate=String(e?.code||e).includes("popup")?{b:"Google ile giriş",m:"Giriş tamamlanmadı"}:{b:"Başka hesapla giriş",m:"Bu hesap oda açamaz"};if(!String(e?.code).includes("popup"))await N.out();draw()}},
-    async close(){subs.forEach(f=>f());subs=[];live=false;await N.upd("rooms",{[code]:null}).catch(()=>{});store.set(HK,null);E.setG(E.fresh(false));gate={b:"Oda aç"};K={};draw()},
+    async gate(){const u=await N.user();try{if(!u||u.anon&&!paired)await N.google();await openRoom(true)}catch(e){const p=String(e?.code||e).includes("popup");if(!p)await N.out();await door();gate.m=p?"Giriş tamamlanmadı":"Bu hesap oda açamaz";draw()}},
+    async close(){subs.forEach(f=>f());subs=[];live=false;await N.upd("rooms",{[code]:null}).catch(()=>{});store.set(HK,null);E.setG(E.fresh(false));K={};gate={b:"Oda aç"};if(paired){paired=false;await N.upd("tv",{[(await N.user()).uid]:null}).catch(()=>{});await door()}draw()},
     async answer(u,ok){const k=K[u];if(!k||!live)return;delete K[u];const o={["knock/"+u]:null},G=E.G;let good=false;
       if(ok&&k.c!=null){const p=G.players.find(p=>p.s==k.c&&!p.bot);if(p){const old=p.tok;if(old!=u){const nt=await N.get(`rooms/${code}/notes/${old}`).catch(()=>null);for(const q of ["members/","priv/","notes/","on/"])o[q+old]=null;if(nt)o["notes/"+u]=nt}p.tok=u;good=true}}
       else if(ok){const n=G.players.length;E.addPlayer(u,k.name,k.s);good=G.players.length>n}
@@ -207,10 +218,14 @@ async function tvMain(N){ // TV: oyunu yönetir. Odayı sunucu kuralları gereğ
   const state=()=>{const o={at:N.now,pub:JSON.stringify(E.pub()),lob:JSON.stringify({phase:E.G.phase,players:E.G.players.map(p=>({name:p.name,s:p.s,bot:p.bot}))})};
     E.G.players.forEach((p,i)=>{if(!p.bot)o["priv/"+p.tok]=JSON.stringify(p.host?{...E.priv(i),kn:list()}:E.priv(i))});return o};
   E.hook(()=>{if(live){store.set(HK,E.G);N.upd(`rooms/${code}`,state()).catch(e=>console.warn(e))}draw()});
+  const mkqr=l=>{if(!window.qrcode)return`<p style="color:#222;text-shadow:none">${esc(l)}</p>`;const q=qrcode(0,"M");q.addData(l);q.make();return q.createSvgTag({cellSize:4,margin:0,scalable:true})};
+  let off=null;async function door(){ // giriş yapılmamış ekran: sahibinin telefonundan onay bekler
+    const me=await N.anon();gate={q:mkqr(location.origin+location.pathname+"?tv="+me),c:pin(me),m:"Oyunun sahibi telefonuyla okutsun",b:"Google ile giriş"};
+    off?.();off=N.on(`tv/${me}`,async t=>{if(!(t>Date.now())||live||paired)return;paired=true;const g=saved(false);if(g){E.setG(g);resume()}await openRoom(!g).catch(()=>{paired=false});draw()})}
   async function openRoom(isNew){
     if(isNew)E.setG(E.fresh(false));code=E.G.code;await N.upd(`rooms/${code}`,isNew?{...state(),knock:null,in:null}:state());
     const link=location.origin+location.pathname+"?oda="+code;
-    if(window.qrcode){const q=qrcode(0,"M");q.addData(link);q.make();qrSvg=q.createSvgTag({cellSize:4,margin:0,scalable:true})}else qrSvg=`<p style="color:#222;text-shadow:none">${esc(link)}</p>`;
+    qrSvg=mkqr(link);
     live=true;gate=null;K={};online={};
     subs=[N.on(`rooms/${code}/in`,d=>{if(!d)return;const del={};
         for(const [u,m] of Object.entries(d))for(const k of Object.keys(m).sort()){del[`${u}/${k}`]=null;if(seen.has(k))continue;seen.add(k);let a;try{a=JSON.parse(m[k])}catch{continue}
@@ -221,7 +236,7 @@ async function tvMain(N){ // TV: oyunu yönetir. Odayı sunucu kuralları gereğ
     E.commit()}
   await new Promise(r=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js";s.onload=s.onerror=r;document.head.append(s)});
   const u=await N.user(),g=saved(false);
-  if(!u||u.anon)gate={b:"Google ile giriş"};
+  if(!u||u.anon)await door();
   else if(g){E.setG(g);resume();await openRoom(false).catch(()=>{gate={b:"Oda aç"};E.setG(E.fresh(false))})}
   else gate={b:"Oda aç"};
   draw();const wake=()=>navigator.wakeLock?.request("screen").catch(()=>{});wake();document.addEventListener("visibilitychange",()=>document.hidden||wake())}
