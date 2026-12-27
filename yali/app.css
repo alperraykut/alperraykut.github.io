@@ -93,3 +93,4 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 .ph nav .al{color:#06302a;background:var(--go);animation:pn 1s infinite alternate}@keyframes pn{to{background:#3fbf97}}
 .hr .ps{position:relative;opacity:.55}.hr .ps .a{width:26px;filter:grayscale(1)}.hr .ps::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;color:#ff8a78;font-weight:800;font-size:17px}.hr{flex-wrap:wrap}
 .three:not(.endc){align-content:end;padding-bottom:11cqh}.three.acc{gap:.5em;padding-bottom:9.5cqh}.acc h1{font-size:2.6em}.stamp{top:auto;bottom:24cqh}
+.stage.lob{font-size:min(1em,2.75cqh)}
