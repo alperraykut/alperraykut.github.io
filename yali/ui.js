@@ -1,6 +1,6 @@
 // Bağlantı, TV katmanı, telefon ekranı ve açılış
-import * as E from './engine.js';
-import {art,face,die,I} from './art.js';
+import * as E from './engine.js?v=5';
+import {art,face,die,I} from './art.js?v=5';
 const {S,W,R,ALL,NS,NW,MIN,MAX,wc,rc,kind,route,hops,rid}=E;
 
 // Sitede çok telefonlu oyun, site dışında (yapıtta) botlarla tek cihazda deneme modu
@@ -58,7 +58,7 @@ function stage(G){ // {k: sahne anahtarı, c: sınıf, h: içerik, live: sahne d
 function TV(el,X={}){
   el.innerHTML=`<canvas></canvas><div class="ov"><div class="vig"></div><i class="bar"></i><div class="stage"></div><div class="strip"></div><div class="kn"></div><div class="ctl"></div></div>`;
   const $=q=>el.querySelector(q),ov=$(".ov"),st=$(".stage"),strip=$(".strip"),ctl=$(".ctl");let k0=null,live0="",side0="",sk="",tm=0,snd="",scene=null,ctl0="",kn0="";
-  import('./scene.js').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
+  import('./scene.js?v=5').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
   function draw(){const G=E.G,o=stage(G),s=G.sub,cine=["scene","accuse","verdict","open"].includes(s)&&G.phase=="play"||G.phase=="end";
     ov.classList.toggle("cine",cine);ov.classList.toggle("nostrip",G.phase!="play");ov.classList.toggle("dark",s=="accuse"||s=="verdict");
     const fill=()=>{st.className="stage "+o.c;st.innerHTML=o.side!=null?`<div>${o.h}<div class="live">${o.live}</div></div><div class="side">${o.side}</div>`:o.h+`<div class="live">${o.live||""}</div>`;live0=o.live;side0=o.side};
@@ -164,7 +164,7 @@ function Phone(el,send,O={}){
   return(p,v,g,x)=>{P=p;V=v;gone=!!g;X=x||{};draw()}}
 
 // ---------- Açılış ----------
-const app=document.getElementById("app"),HK="yali3-host",ME="benimtelefonum00";
+const app=document.getElementById("app"),HK=LIVE?"yali4-host":"yali3-host",ME="benimtelefonum00";
 const saved=demo=>{const g=store.get(HK);return g&&g.demo===demo&&Date.now()-g.at<6*36e5?g:null};
 const resume=()=>{if(E.G.phase=="play"&&E.G.dl)E.G.dl=Date.now()+1500};
 if(!LIVE){
@@ -172,7 +172,7 @@ if(!LIVE){
   E.setG(saved(true)||E.fresh(true));resume();
   const draw=TV(app.querySelector(".tv")),ph=Phone(app.querySelector(".ph"),a=>{E.act(ME,a);if(a.t=="join")while(E.G.players.length<MIN){E.addBot();E.commit()}});
   E.hook(()=>{store.set(HK,E.G);draw();const i=E.G.players.findIndex(p=>p.tok==ME);ph(E.pub(),i<0?null:E.priv(i))});E.commit();
-}else import(window.__live||"./net.js").then(ROOM?guest:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
+}else import(window.__live||"./net.js?v=5").then(ROOM?guest:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
 
 async function guest(N){ // telefon: önce kapıyı çalar, izin verilince oyuna bağlanır
   app.innerHTML=`<div class="ph solo"></div>`;const b=`rooms/${ROOM}`,O={net:1};

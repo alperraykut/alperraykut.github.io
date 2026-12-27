@@ -1,5 +1,5 @@
 // Çizimler: portreler, silahlar, odalar, düğme simgeleri
-import {NS,NW} from './engine.js';
+import {NS,NW} from './engine.js?v=5';
 // Portreler 3D modellerden çekildi
 export const face=i=>`<img class="a" src="face${i}.jpg" alt="" width="320" height="320">`;
 const svg=(bg,b)=>`<svg class="a" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/><circle cx="50" cy="48" r="40" fill="#fff" opacity=".07"/><circle cx="50" cy="48" r="28" fill="#fff" opacity=".07"/>${b}</svg>`;

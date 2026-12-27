@@ -5,8 +5,8 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {figure} from './figure.js';
-import {R,COLS,ROWS,inRoom,xy,DOORS,steps,hops,total,STEP,SP} from './engine.js';
+import {figure} from './figure.js?v=5';
+import {R,COLS,ROWS,inRoom,xy,DOORS,steps,hops,total,STEP,SP} from './engine.js?v=5';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a), cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), ease=t=>t*t*(3-2*t);
 const X=x=>x-9, Z=z=>z-7.5;                       // kare -> dünya
