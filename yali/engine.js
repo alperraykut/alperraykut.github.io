@@ -60,7 +60,7 @@ function move(r){const p=me();
   if(r==p.at){if(!p.pulled)return;p.pulled=false;return wait("ask",G.turn,2600)}
   let path=route(p.at,r);
   if(G.opt.mode=="klasik")path=path.slice(0,total()+1);else if(hops(p.at,r)>total())return;
-  p.pulled=false;p.at=path.at(-1);G.path=path;G.goal=r;go("walk",900+(path.length-1)*STEP)}
+  p.pulled=false;p.at=path.at(-1);G.path=path;G.goal=r;go("walk",1700+(path.length-1)*STEP)}
 export const STEP=430;
 function ask(s,w){const p=me(),i=G.turn,r=p.at,n=G.players.length,cs=[s,wc(w),rc(r)];
   if(!S[s]||!W[w])return;
@@ -77,7 +77,7 @@ function openAsk(){const g=G.sug,p=me();
   const h=g.refs.find(j=>!G.players[j].bot);h==null?wait("refute",g.refs[0],2600):wait("refute",h,0);
   g.refs.filter(j=>G.players[j].bot).forEach(j=>give(j,pick(matches(j))))}
 function closeAsk(){const g=G.sug;g.done=true;G.log.unshift({by:g.by,s:g.s,w:g.w,r:g.r,who:g.refs,pass:g.pass});G.log.length=Math.min(G.log.length,40);wait("after",g.by,4200)}
-function accuse(s,w,r){if(!S[s]||!W[w]||!(r>=0&&r<9))return;G.ver={by:G.turn,s,w,r};go("accuse",5200)}
+function accuse(s,w,r){if(!S[s]||!W[w]||!(r>=0&&r<9))return;G.ver={by:G.turn,s,w,r};go("accuse",6800)}
 function judge(){const v=G.ver;if(v.s==G.sol[0]&&v.w==G.sol[1]&&v.r==G.sol[2])return finish(v.by);
   G.players[v.by].out=true;G.log.unshift({acc:1,...v});go("verdict",5200)}
 export function auto(){ // süre doldu, animasyon bitti, bot düşündü ya da TV'den "geç"e basıldı
