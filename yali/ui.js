@@ -1,6 +1,7 @@
 // Bağlantı, TV katmanı, telefon ekranı ve açılış
-import * as E from './engine.js?v=9';
-import {art,face,die,I} from './art.js?v=9';
+import * as E from './engine.js?v=14';
+import {art,face,die,I} from './art.js?v=14';
+import {Zarf} from './zarf.js?v=14';
 const {S,W,R,ALL,NS,NW,MIN,MAX,wc,rc,kind,route,hops,rid}=E;
 
 // Sitede çok telefonlu oyun, site dışında (yapıtta) botlarla tek cihazda deneme modu
@@ -33,6 +34,8 @@ const Snd=(()=>{let c,out,on=store.get("yali-ses")!==false,nb;
     bad(){tone(110,0,1.6,.3,"sawtooth");tone(116,0,1.6,.3,"sawtooth");hit(0,200,.4,2)},
     win(){[262,330,392,523,659,784].forEach((f,i)=>tone(f,i*.14,2.2,.16,"triangle"));for(let i=0;i<9;i++){hit(1.6+i*.75,90,.9,2.2);hit(1.75+i*.75,2600,.5,.35)}},lost(){this.card(3,1.4)},
     wind(){windOn=true;if(c)startWind()},
+    slide(k=0,v=1){hit(0,k?1500:2600,k?.3:.12,.5*v)},riffle(n=14,d=.024){for(let i=0;i<n;i++)hit(i*d,2200+Math.random()*1500,.035,.55)},
+    thump(){tone(72,0,.35,.7);hit(0,240,.18,1.8)},crack(){hit(0,3200,.06,1.6);hit(.05,1700,.1,1.2);hit(.11,2600,.05,.8)},creak(){for(let i=0;i<16;i++)hit(i*.05+Math.random()*.02,420+i*38,.05,.55)},beat(){tone(58,0,.22,.55);tone(52,.17,.24,.36)},
     ring(){[[880,0],[1175,.16],[1568,.32],[880,.62],[1175,.78],[1568,.94]].forEach(([f,t])=>{tone(f,t,.3,.55,"triangle");tone(f*2,t,.18,.16)})}}})();
 
 // ---------- TV ----------
@@ -47,7 +50,7 @@ function stage(G){ // {k: sahne anahtarı, c: sınıf, h: içerik, live: sahne d
     if(G.demo)return{k:"lob",c:"title",h:"<h1>Yalıda Gece Yarısı</h1>",live:`<div class="seats">${seats}</div>`};
     if(gate)return{k:"gate",c:"lob",h:"<h1>Yalıda Gece Yarısı</h1>",live:"",side:`<div class="set">${gate.q?`<div class="qr">${gate.q}</div><div class="code">${gate.c}</div>`:""}${gate.m?`<p class="gm">${gate.m}</p>`:""}${gate.b?`<button class="big" data-a="gate">${gate.b}</button>`:""}</div>`};
     return{k:"lob"+G.code,c:"lob",h:"<h1>Yalıda Gece Yarısı</h1>",live:`<div class="seats">${seats}</div>`,side:`<div class="qr">${qrSvg}</div><div class="code">${G.code}</div><div class="set">${settings(G.opt)}<div class="seg"><button data-a="unbot">− Bot</button><button data-a="bot">+ Bot</button></div><button class="big" data-a="start" ${n.length<MIN?"disabled":""}>${n.length<MIN?`${n.length} / ${MIN}`:"Başlat"}</button></div>`}}
-  if(G.phase=="end")return{k:"end",c:"three endc "+(G.win<0?"slow":"won"),h:`${three({s:G.sol[0],w:G.sol[1],r:G.sol[2]})}<h1>${G.win<0?"Katil kaçtı":esc(n[G.win].name)+" çözdü"}</h1><button class="big" data-a="again">Tekrar</button>`};
+  if(G.phase=="end")return{k:"end",c:"three endc "+(G.win<0?"slow":"won"),h:`<div class="bst">${three({s:G.sol[0],w:G.sol[1],r:G.sol[2]})}</div><h1>${G.win<0?"Katil kaçtı":esc(n[G.win].name)+" çözdü"}</h1><button class="big" data-a="again">Tekrar</button>`};
   const id=s+G.round;
   if(s=="open")return{k:id,c:"pill",h:""};
   if(s=="intro")return{k:"who"+G.round,c:"low",h:`<div class="who">${face(p.s)}<h2>${esc(p.name)}</h2></div>`};
@@ -58,39 +61,41 @@ function stage(G){ // {k: sahne anahtarı, c: sınıf, h: içerik, live: sahne d
   if(s=="refute"||s=="after"){const g=G.sug,done=s=="after";
     return{k:(done?"a":"r")+G.round,c:"sm",h:three(g),live:done&&!g.refs.length?`<div class="mid"><h2>Kimse çürütemedi</h2></div>`:done?`<div class="mid">${g.refs.map((j,i)=>`<div class="back" style="animation-delay:${i*.35}s">${face(n[j].s)}</div>`).join("")}</div>`:""}}
   if(s=="accuse")return{k:id,c:"three acc slow",h:`${three(G.ver)}<h1>${esc(p.name)} suçluyor</h1>`};
-  if(s=="verdict")return{k:id,c:"three",h:`<style>.three .cd{animation:none}</style>${three(G.ver)}<div class="stamp"><b>Yanlış</b></div>`};
+  if(s=="zarf")return{k:"z"+G.round,c:"sm",h:three(G.ver)};
+  if(s=="verdict")return{k:"z"+G.round,c:"sm",h:three(G.ver),live:`<div class="stamp"><b>Yanlış</b></div>`};
   return{k:id,c:"",h:""}}
 function TV(el,X={}){
   Snd.wind();
-  el.innerHTML=`<canvas></canvas><div class="ov"><div class="vig"></div><i class="bar"></i><div class="stage"></div><div class="strip"></div><div class="kn"></div><button class="rq" data-a="qr" hidden></button><div class="ctl"></div></div>`;
-  const $=q=>el.querySelector(q),ov=$(".ov"),st=$(".stage"),strip=$(".strip"),ctl=$(".ctl");let k0=null,live0="",side0="",sk="",tm=0,snd="",scene=null,ctl0="",kn0="";
-  import('./scene.js?v=13').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
-  function draw(){const G=E.G,o=stage(G),s=G.sub,cine=["scene","accuse","verdict","open"].includes(s)&&G.phase=="play"||G.phase=="end";
-    ov.classList.toggle("cine",cine);ov.classList.toggle("nostrip",G.phase!="play");ov.classList.toggle("dark",s=="verdict");ov.classList.toggle("sus",s=="accuse");ov.classList.toggle("clr",s=="rolling"||s=="pick");
+  el.innerHTML=`<canvas></canvas><div class="ov"><div class="vig"></div><i class="bar"></i><div class="zf"></div><div class="stage"></div><div class="strip"></div><div class="kn"></div><button class="rq" data-a="qr" hidden></button><div class="shm" hidden>${[["acilis","Açılış"],["dogru","Doğru bildi"],["yanlis","Yanlış bildi"],["kimse","Kimse bilemedi"]].map(([k,t])=>`<button data-show="${k}">${t}</button>`).join("")}</div><div class="ctl"></div></div>`;
+  const $=q=>el.querySelector(q),ov=$(".ov"),st=$(".stage"),strip=$(".strip"),ctl=$(".ctl");let k0=null,live0="",side0="",sk="",tm=0,snd="",scene=null,ctl0="",kn0="";const zf=window.__zf=Zarf($(".zf"),Snd);
+  import('./scene.js?v=14').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
+  function draw(){const G=E.G,o=stage(G),s=G.sub,cine=["scene","accuse","zarf","verdict","open"].includes(s)&&G.phase=="play"||G.phase=="end";
+    ov.classList.toggle("cine",cine);ov.classList.toggle("nostrip",G.phase!="play");ov.classList.toggle("dark",s=="verdict");ov.classList.toggle("sus",s=="accuse"||s=="zarf");ov.classList.toggle("clr",s=="rolling"||s=="pick");
     const fill=()=>{st.className="stage "+o.c;st.innerHTML=o.side!=null?`<div>${o.h}<div class="live">${o.live}</div></div><div class="side">${o.side}</div>`:o.h+`<div class="live">${o.live||""}</div>`;live0=o.live;side0=o.side};
     if(o.k!=k0){const had=k0!=null;k0=o.k;clearTimeout(tm);if(had){st.classList.add("off");tm=setTimeout(fill,380*E.SP.v)}else fill()}
     else if(!st.classList.contains("off")){if(o.live!=live0&&st.querySelector(".live"))st.querySelector(".live").innerHTML=live0=o.live||"";if(o.side!=side0&&st.querySelector(".side"))st.querySelector(".side").innerHTML=side0=o.side}
     const nk=G.gid+G.players.map(p=>p.tok).join();if(nk!=sk){sk=nk;strip.innerHTML=G.players.map(p=>`<div class="med">${face(p.s)}<b>${esc(p.name)}</b></div>`).join("")}
     [...strip.children].forEach((m,i)=>{const p=G.players[i];m.classList.toggle("on",i==G.turn);m.classList.toggle("out",!!p.out);const o=["refute","after"].includes(s)&&G.sug?G.sug.pass.indexOf(i):-1;m.classList.toggle("no",o>=0);if(o>=0)m.style.setProperty("--o",o);m.classList.toggle("w",s=="refute"&&!!G.sug?.wait.includes(i))});
-    const c=(E.human()?`<button data-a="skip" aria-label="Sırayı geç" title="Bekleneni geç">${I.skip}</button>`:"")+(G.phase=="play"&&G.demo?`<button data-a="ff" aria-label="Hızlandır" aria-pressed="${E.SP.v<1}">${I.ff}</button>`:"")+`<button data-a="snd" aria-label="Ses">${Snd.on?I.snd:I.mute}</button>`+(!G.demo&&!gate&&G.phase!="lobby"?`<button data-a="qr" aria-label="Geri dönüş QR kodu" title="Oyundan düşen bu QR ile döner">${I.qr}</button>`:"")+(G.demo?"":`<button data-a="fs" aria-label="Tam ekran">${I.fs}</button>`)+(G.phase!="lobby"||!G.demo&&!gate?`<button data-a="new" aria-label="${G.phase=="lobby"?"Odayı kapat":"Oyunu bitir"}" title="${G.phase=="lobby"?"Odayı kapat":"Oyunu bitir"}">${I.x}</button>`:"");if(c!=ctl0)ctl.innerHTML=ctl0=c;
+    const c=(E.human()||s=="open"&&G.phase=="play"?`<button data-a="skip" aria-label="Sırayı geç" title="Bekleneni geç">${I.skip}</button>`:"")+(G.demo?`<button data-a="show" aria-label="Sahneler" title="Sahneleri izle"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9h18v11H3z"/><path d="M3 7.6 19.8 3l.8 3L3.8 10.500z"/><path d="M10 11.500l5 3-5 3z" fill="#0a1226"/></svg></button>`:"")+(G.phase=="play"&&G.demo?`<button data-a="ff" aria-label="Hızlandır" aria-pressed="${E.SP.v<1}">${I.ff}</button>`:"")+`<button data-a="snd" aria-label="Ses">${Snd.on?I.snd:I.mute}</button>`+(!G.demo&&!gate&&G.phase!="lobby"?`<button data-a="qr" aria-label="Geri dönüş QR kodu" title="Oyundan düşen bu QR ile döner">${I.qr}</button>`:"")+(G.demo?"":`<button data-a="fs" aria-label="Tam ekran">${I.fs}</button>`)+(G.phase!="lobby"||!G.demo&&!gate?`<button data-a="new" aria-label="${G.phase=="lobby"?"Odayı kapat":"Oyunu bitir"}" title="${G.phase=="lobby"?"Odayı kapat":"Oyunu bitir"}">${I.x}</button>`:"");if(c!=ctl0)ctl.innerHTML=ctl0=c;
     const kh=(X.knocks?.()||[]).slice(0,2).map(k=>`<div>${face(k.s)}<span><b>${esc(k.name)}</b>${k.back?"geri dönüyor":"katılmak istiyor"}</span><button data-ok="${k.u}" aria-label="İzin ver">✓</button><button data-no="${k.u}" aria-label="Reddet">✕</button></div>`).join("");if(kh!=kn0)$(".kn").innerHTML=kn0=kh;
     const sn=[G.gid,G.phase,s,G.round].join();if(sn!=snd){const had=snd;snd=sn;if(had){if(s=="open")Snd.bell();if(s=="intro")Snd.turn();if(s=="rolling")Snd.dice();if(s=="scene")Snd.card();if(s=="after"&&G.sug.refs.length)Snd.card(1);if(s=="accuse")Snd.sus();if(s=="verdict")Snd.bad();if(G.phase=="end")G.win<0?Snd.lost():Snd.win()}}
-    scene?.sync(G)}
-  let armed=0,qt=0;
-  el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a,G=E.G;if(a=="qr"){const q=$(".rq");clearTimeout(qt);if(q.hidden){q.innerHTML=`<div class="qr">${qrSvg}</div><b>${G.code}</b><span>Oyundan düşen okutsun</span>`;q.hidden=false;qt=setTimeout(()=>q.hidden=true,60000)}else q.hidden=true;return}if(a=="gate")return X.gate();if(b.dataset.ok)return X.answer(b.dataset.ok,true);if(b.dataset.no)return X.answer(b.dataset.no,false);
+    zf.sync(G);scene?.sync(G)}
+  let armed=0,qt=0,kept=null; // kept: sahne izlenirken bekletilen gerçek oyun
+  const watch=k=>{kept??={g:JSON.stringify(E.G),t:Date.now()};E.show(k);E.commit()},leave=()=>{const g=JSON.parse(kept.g);if(g.dl)g.dl+=Date.now()-kept.t;kept=null;E.setG(g);E.commit()};
+  el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const a=b.dataset.a,G=E.G,sm=$(".shm");if(a=="show"){sm.hidden=!sm.hidden;return}sm.hidden=true;if(b.dataset.show)return watch(b.dataset.show);if(G.show&&(a=="new"||a=="again"))return leave();if(a=="qr"){const q=$(".rq");clearTimeout(qt);if(q.hidden){q.innerHTML=`<div class="qr">${qrSvg}</div><b>${G.code}</b><span>Oyundan düşen okutsun</span>`;q.hidden=false;qt=setTimeout(()=>q.hidden=true,60000)}else q.hidden=true;return}if(a=="gate")return X.gate();if(b.dataset.ok)return X.answer(b.dataset.ok,true);if(b.dataset.no)return X.answer(b.dataset.no,false);
     if(b.dataset.opt)E.setOpt({[b.dataset.opt]:b.dataset.opt=="sure"?+b.dataset.v:b.dataset.v});
     if(a=="start")E.start();if(a=="bot")E.addBot();if(a=="unbot")E.dropBot();if(a=="again")E.again();
-    if(a=="skip"&&E.human())E.auto();if(a=="snd")Snd.toggle();if(a=="ff")E.SP.v=E.SP.v<1?1:.35;
+    if(a=="skip"&&(E.human()||G.phase=="play"&&G.sub=="open"))E.auto();if(a=="snd")Snd.toggle();if(a=="ff")E.SP.v=E.SP.v<1?1:.35;
     if(a=="new"){if(Date.now()-armed>2500){armed=Date.now();b.style.background="#c8402f";setTimeout(()=>b.style.background="",2500);return}armed=0;if(G.phase=="lobby"&&!G.demo)return X.close();E.again()}
     if(a=="fs"){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch?.(()=>{});return}
     E.commit()});
-  setInterval(()=>{const G=E.G,bar=$(".bar");if(!G||G.phase!="play")return bar.style.width=0;
+  setInterval(()=>{const G=E.G,bar=$(".bar");if(G?.show&&kept&&(G.sub=="intro"||G.phase=="end"&&Date.now()-G.at>9500))return leave();if(!G||G.phase!="play")return bar.style.width=0;
     if(G.dl){const left=G.dl-Date.now();bar.style.width=E.human()&&G.opt.sure?Math.max(0,left/G.span*100)+"%":0;if(left<=0){E.auto();E.commit()}}else bar.style.width=0},120);
   return draw}
 
 // ---------- Telefon ----------
 function Phone(el,send,O={}){
-  let P=null,V=null,X={},tab="oyun",sel={},acc=false,name=store.get("yali-name")||"",sent=false,gone=false,notes={},open=-1,fresh1=false,al=false,back=false,nk="",phase="",vk="",last="";
+  let P=null,V=null,X={},tab="oyun",sel={},acc=false,name=store.get("yali-name")||"",sent=false,gone=false,notes={},open=-1,peek=false,fresh1=false,al=false,back=false,nk="",phase="",vk="",last="";
   const note=c=>{const n=notes[c];return typeof n=="number"?{m:n,p:{},t:""}:n||{m:0,p:{},t:""}}, setN=(c,o)=>{notes[c]={...note(c),...o};save()};
   const held=c=>Object.values(note(c).p).includes(2),mark=c=>note(c).m||(held(c)?1:0); // birinde olduğu işaretlenen kart çözüm olamaz
   const denied=(c,j)=>P.log.some(l=>l.pass?.includes(j)&&(l.s==c||wc(l.w)==c||rc(l.r)==c));
@@ -121,6 +126,7 @@ function Phone(el,send,O={}){
         return["pick"+P.round,`<div class="dc">${P.dice.map(die).join("")}<h2>Nereye?</h2></div><div class="map">${R.map((_,r)=>{const here=r==me.at,far=here?0:kl?route(me.at,r).length-1-t:hops(me.at,r)-t;return tile("r",r,rc(r),{c:(here?"mine ":"")+(far>0?"far":""),d:here?!me.pulled:!kl&&far>0,t:kl&&far>0?"+"+far:""})}).join("")}</div>${sel.r==null?"":`<button class="go" data-t="move">${sel.r===me.at?"Burada kal":"Git"}</button>`}`]}
       if(s=="ask")return["say"+P.round,`<h2>${R[me.at]}: kim, neyle?</h2>${sus()}${wea()}<button class="go" data-t="ask" ${sel.s==null||sel.w==null?"disabled":""}>Sor</button>`];
       if(s=="after")return["got"+P.round,V.got?.length?`<h2>Sana gösterilen</h2><div class="g${Math.min(3,Math.max(2,V.got.length))}">${V.got.map(x=>`<div class="pc">${art(x.c)}<b>${ALL[x.c]}</b><small>${esc(n[x.by].name)}</small></div>`).join("")}</div><div class="row">${accBtn}<button class="go" data-t="end">Bitir</button></div>`:`<div class="wt"><h2>Kimse çürütemedi</h2></div><div class="row">${accBtn}<button class="go" data-t="end">Bitir</button></div>`]}
+    if(me.out&&V.sol&&s!="refute")return["out"+(peek?1:0),`<div class="wt">${face(me.s)}<h2>Elendin</h2></div>`+(peek?`<div class="g3">${pc(V.sol[0])}${pc(wc(V.sol[1]))}${pc(rc(V.sol[2]))}</div><p class="note">Sadece sen görüyorsun, belli etme</p>`:"")+`<button class="go q" data-peek="1">${peek?"Kutuyu kapat":"Kutuya bak"}</button>${hand()}`];
     const w=P.sug&&s=="refute"&&P.sug.wait.length?n[P.sug.wait[0]]:cur;
     return["w"+P.turn+s,cur?`<div class="wt">${face(w.s)}<h2>${me.out?"Elendin":mine?"":esc(w.name)}</h2></div>${hand()}`:`<div class="wt"><h2>Kartların</h2></div>${hand()}`]}
   function book(){const own=c=>{const x=V.seen.find(x=>x.c==c);return V.hand.includes(c)?V.i:x?x.by:-1};
@@ -158,7 +164,7 @@ function Phone(el,send,O={}){
   el.addEventListener("input",e=>{if(e.target.id=="pname"){name=e.target.value;store.set("yali-name",name)}if(e.target.id=="cnote")setN(open,{t:e.target.value});if(e.target.id=="gnote"){notes.g=e.target.value;save()}});
   el.addEventListener("click",e=>{if(e.target.classList.contains("sheet")){open=-1;return draw()}const b=e.target.closest("button");if(!b||b.disabled)return;const d=b.dataset;
     if(d.ok||d.no){b.disabled=true;return send({t:d.ok?"ok":"no",u:d.ok||d.no})}
-    if(d.bk!=null){back=!!d.bk;return draw()}if(d.back){sel.w0=+d.back;return send({t:"back",s:+d.back})}
+    if(d.peek){peek=!peek;return draw()}if(d.bk!=null){back=!!d.bk;return draw()}if(d.back){sel.w0=+d.back;return send({t:"back",s:+d.back})}
     if(d.shut)open=-1;else if(d.m)setN(open,+d.m?{m:+d.m}:{m:0,p:{}});else if(d.pl){const p={...note(open).p};p[d.pl]=((p[d.pl]||0)+1)%4;setN(open,{p})}
     else if(d.sel)sel[d.sel]=+d.i;else if(d.tab){tab=d.tab;open=-1;if(tab=="oyun")al=false}else if(d.acc!=null){acc=!!d.acc;sel={}}
     else if(d.n){open=+d.n;fresh1=true}
@@ -178,7 +184,7 @@ if(!LIVE){
   app.innerHTML=`<div class="demo"><div class="tv"></div><div class="ph"></div></div>`;
   E.setG(saved(true)||E.fresh(true));resume();
   const draw=TV(app.querySelector(".tv")),ph=Phone(app.querySelector(".ph"),a=>{E.act(ME,a);if(a.t=="join")while(E.G.players.length<MIN){E.addBot();E.commit()}});
-  E.hook(()=>{store.set(HK,E.G);draw();const i=E.G.players.findIndex(p=>p.tok==ME);ph(E.pub(),i<0?null:E.priv(i))});E.commit();
+  E.hook(()=>{draw();if(E.G.show)return;store.set(HK,E.G);const i=E.G.players.findIndex(p=>p.tok==ME);ph(E.pub(),i<0?null:E.priv(i))});E.commit();
 }else import(window.__live||"./net.js?v=5").then(ROOM?guest:PAIR?pairTV:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
 
 async function guest(N){ // telefon: önce kapıyı çalar, izin verilince oyuna bağlanır

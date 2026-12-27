@@ -1,5 +1,6 @@
 // 3D yalı: karlı gece, sıcak ışıklar. Oyunun durumunu okur, kamera ve animasyonları yürütür.
 import * as THREE from 'three';
+import {LOOK} from './zarf.js?v=14';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -7,8 +8,8 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {figure} from './figure.js?v=9';
-import {R,COLS,ROWS,inRoom,xy,DOORS,steps,hops,total,STEP,SP} from './engine.js?v=9';
+import {figure} from './figure.js?v=14';
+import {R,COLS,ROWS,inRoom,xy,DOORS,steps,hops,total,STEP,SP} from './engine.js?v=14';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), rnd=(a,b)=>a+Math.random()*(b-a), cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), ease=t=>t*t*(3-2*t);
 const X=x=>x-9, Z=z=>z-7.5;                       // kare -> dünya
@@ -246,7 +247,7 @@ export function createScene(canvas,opt={}){
   function sync(g){G=g;
     if(gid!=g.gid+g.phase){gid=g.gid+g.phase;if(g.phase!='end'){P.forEach(p=>sc.remove(p.o));P=[]}
       if(g.phase=='play')P=g.players.map((p,i)=>{const o=figure(p.s);o.userData.mats.forEach(m=>refl(m,m.clearcoat?.6:.14));o.scale.setScalar(SZ);o.position.copy(spotOf(i,p.at));sc.add(o);return{o,node:p.at,path:[],w:0,st:0,v:1.7,pop:1}})}
-    roofGoal=g.phase=='lobby'?0:1;if(g.phase!='lobby'&&g.sub!='open'&&!key)roofT=1;
+    roofGoal=g.phase=='lobby'?0:1;if(g.phase!='lobby'&&g.sub!='open'&&(!key||g.show))roofT=1;
     const k=[g.phase,g.sub,g.round,g.gid].join();if(k!=key){key=k;kt=0;if(g.sub=='rolling')dv=g.dice}
     if(g.phase=='play')g.players.forEach((p,i)=>{const a=P[i];if(!a||a.node==p.at)return;
       if(i==g.turn&&g.sub=='walk'&&g.path){const cells=g.path.filter(n=>n>=9),n0=g.path[0],pt=n=>V(X(xy(n)[0]),.1,Z(xy(n)[1]));a.path=cells.map(pt);
@@ -263,23 +264,34 @@ export function createScene(canvas,opt={}){
     if(s=='open'){if(kt<2.6){gp.set(6,15*f,27*f);gl.set(0,2,0);return .8}over();return 1}
     if(s=='intro'||s=='roll'){if(me){gp.set(me.x+1+Math.sin(kt*.25)*.5,2.15,me.z+3.5*Math.sqrt(f));gl.set(me.x+.1,.95,me.z);return 1.7}}
     if(s=='walk'&&me){gp.set(me.x*.8,8*f,me.z+7.5*f);gl.set(me.x,.3,me.z);return 1.7}
-    if(s=='accuse'||s=='verdict'){if(me){gp.set(me.x-.7+kt*.07,1.95,me.z+2.9*Math.sqrt(f));gl.set(me.x,.62,me.z);return 1.3}}
+    if(s=='zarf'&&zt()>3.2||s=='verdict'&&kt<1.6){if(me){const q=s=='zarf'?zt()-3.2:7;gp.set(me.x+.42-q*.05,1.56-q*.01,me.z+(1.95-q*.045)*Math.sqrt(f));gl.set(me.x,1.24,me.z+.2);return 2}}
+    if(s=='accuse'||s=='zarf'||s=='verdict'){if(me){gp.set(me.x-.7+kt*.07,1.95,me.z+2.9*Math.sqrt(f));gl.set(me.x,.62,me.z);return 1.3}}
     if(['ask','scene','refute','after'].includes(s)&&me){orbit(RC(G.players[G.turn].at),5.6,4.3,.13,.65);return 1.3}
     over();return 1.35}
+  // suçlayanın eli: zarftan çıkan kartlar, arkaları bize dönük
+  let hold=0,gz=0,gy=0,spotH=0;const me0=()=>P[G?.turn]?.o;
+  const zt=()=>G?.sub!='zarf'?0:G.dl&&G.span?(1-(G.dl-Date.now())/G.span)*10.5:kt;
+  const HG=new THREE.Group();{const c=document.createElement('canvas');c.width=210;c.height=288;const x=c.getContext('2d');x.fillStyle='#fbf1da';x.beginPath();x.roundRect(0,0,210,288,20);x.fill();x.beginPath();x.roundRect(11,11,188,266,12);x.clip();x.fillStyle='#952c28';x.fillRect(0,0,210,288);x.strokeStyle='#7a1f20';x.lineWidth=13;for(let i=-300;i<300;i+=38){x.beginPath();x.moveTo(i,288);x.lineTo(i+288,0);x.stroke()}
+    x.fillStyle='#7a1f20';x.beginPath();x.arc(105,144,42,0,7);x.fill();x.strokeStyle='#f3c65a';x.lineWidth=5;x.stroke();x.fillStyle='#f3c65a';x.beginPath();x.arc(105,144,21,0,7);x.fill();
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;const m=new THREE.MeshStandardMaterial({map:t,emissive:'#fff',emissiveMap:t,emissiveIntensity:.12,roughness:.75,alphaTest:.5,side:THREE.DoubleSide});
+    for(let i=0;i<3;i++){const k=new THREE.Mesh(new THREE.PlaneGeometry(.2,.274),m);k.position.set((i-1)*.125,0,i*.006);k.rotation.set(.28,0,-(i-1)*.2);k.castShadow=true;HG.add(k)}HG.visible=false;sc.add(HG)}
   const COLK=new THREE.Color(),FZ=V(0,0,1),DV=V(0,0,0),QT=new THREE.Quaternion(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),ax=[V(1,.7,.3).normalize(),V(-.5,1,.6).normalize()];
   function frame(dt,paint=true){clock+=dt;kt+=dt/Math.max(SP.v,.35);const sp=1/SP.v,s=G?.sub,play=G?.phase=='play';
     wat.material.uniforms.t.value=clock;
     for(let i=0;i<SNOW;i++){sp_(i,dt)}sg.attributes.position.needsUpdate=true;
     // çatı
     roofT+=(roofGoal-roofT>0?1:-1)*Math.min(Math.abs(roofGoal-roofT),dt/4.2);const e=ease(cl(roofT*1.15-.1));roof.position.y=e*34;roof.rotation.y=e*.25;roof.visible=roofT<.98;
+    {const q=zt(),z=play&&s=='zarf',b=play&&s=='verdict'&&kt<.3,w=G?.phase=='end'&&G.win>=0&&kt<.8,k=LOOK.findLastIndex(t=>q>t),up=z&&q>LOOK[2]+1.15; // sırayla üç karta bakar, sonra başını kaldırır
+      hold+=((z&&q>4.1||b||w?1:0)-hold)*Math.min(1,dt*(b||z?6:4));if(hold<.004)hold=0;
+      gz+=((z&&!up&&k>=0?k-1:0)-gz)*Math.min(1,dt*6);gy+=((b?1.5:up||w?-.12:1)-gy)*Math.min(1,dt*5)}
     // ışıklar
-    const act=play&&['ask','scene','refute','after'].includes(s)?G.players[G.turn].at:G?.phase=='end'?G.sol[2]:-1,sus=play&&s=='accuse',dark=play&&s=='verdict',won=G?.phase=='end'&&G.win>=0;
+    const act=play&&['ask','scene','refute','after'].includes(s)?G.players[G.turn].at:G?.phase=='end'?G.sol[2]:-1,sus=play&&(s=='accuse'||s=='zarf'),dark=play&&s=='verdict',won=G?.phase=='end'&&G.win>=0;
     const can=r=>{const p=G.players[G.turn];return r==p.at?p.pulled:G.opt.mode=='klasik'?steps(p.at,r)<=total():hops(p.at,r)<=total()},pickN=play&&s=='pick',here=play?G.players[G.turn]?.at??-1:-1;
     const lv=r=>roofT<.4?1:pickN?(r==9?.5:can(r)?1.2:.3):sus||dark?(r==here||here>8&&r==9?.8:.16):act>=0?(r==act?1.12:.38):play&&s=='walk'?(r==G.goal?1.2:r==9?.95:.5):1;
     for(let r=0;r<10;r++)DIM.value[r]+=(lv(r)-DIM.value[r])*Math.min(1,dt*3);
     lamps.forEach((l,r)=>{const g=roofT<.4?0:sus?2:dark?3:pickN?(can(r)?10:4):act<0?11:r==act?7.5:4.5;l.intensity+=(g*(1+Math.sin(clock*7+r*2)*.03+Math.sin(clock*13+r)*.02)-l.intensity)*Math.min(1,dt*2.5)});
     hemi.intensity+=((sus?.22:dark?.3:pickN?.6:act>=0?.5:.85)-hemi.intensity)*Math.min(1,dt*2);
-    {const p=P[G?.turn]?.o.position,on=play&&(act>=0||sus||dark||s=='intro'||s=='roll')&&p,c=act>=0&&play?RC(act):p,k=on?(sus?34:dark?26:act>=0?19:12):won?24:0;kl.intensity+=(k-kl.intensity)*Math.min(1,dt*2.2);kl.color.lerp(COLK.set(dark?'#ff5a3c':sus?'#ffe9c4':'#ffd9a0'),Math.min(1,dt*3));const t=won?RC(G.sol[2]):c;if(t){kl.position.set(t.x-2.2,7.6,t.z+3.2);kl.target.position.set(t.x,.3,t.z+(act>=0?.1:0))}}
+    {const p=P[G?.turn]?.o.position,on=play&&(act>=0||sus||dark||s=='intro'||s=='roll')&&p,c=act>=0&&play?RC(act):p,k=on?(sus?(hold>.3||zt()>2.4?9:34):dark?(hold>.3?12:26):act>=0?19:12):won?24:0;kl.intensity+=(k-kl.intensity)*Math.min(1,dt*2.2);kl.color.lerp(COLK.set(dark?'#ff5a3c':sus?'#ffe9c4':'#ffd9a0'),Math.min(1,dt*3));const t=won?RC(G.sol[2]):c;if(t){kl.position.set(t.x-2.2,7.6,t.z+3.2);kl.target.position.set(t.x,.3,t.z+(act>=0?.1:0))}}
     names.forEach((n,r)=>{let on=play&&(s=='open'&&kt>4||s=='rolling'&&kt<.25||s=='pick'||s=='walk')?1:0;if(on&&pickN)on=can(r)?0:.2;n.material.opacity+=(on-n.material.opacity)*Math.min(1,dt*3);const f=Math.max(1,.9/cam.aspect);n.scale.set(4.6*f,.86*f,1);const H=hot[r],g=pickN&&can(r)||play&&s=='walk'&&r==G.goal?1:0,z=(1+.05*Math.sin(clock*4))*f*(.7+.3*H.material.opacity);H.material.opacity+=(g-H.material.opacity)*Math.min(1,dt*5);H.visible=H.material.opacity>.02;H.scale.set(5.6*z,1.4*z,1);if(g&&!pickN)n.material.opacity*=.8});
     hi.forEach((m,r)=>{const a=pickN&&can(r),w=play&&s=='walk'&&r==G.goal,pu=.5+.5*Math.sin(clock*3.5),k=Math.min(1,dt*4);m.material.opacity+=((a?.13+.09*pu:w?.12:0)-m.material.opacity)*k;const e=m.userData.e.material;e.opacity+=((a?.65+.35*pu:w?.6:0)-e.opacity)*k});
     // buhar, fıskiye, toz, havai fişek
@@ -294,9 +306,11 @@ export function createScene(canvas,opt={}){
       const mv=L>.03;if(mv){const k=Math.min(1,v/L);o.position.x+=dx*k;o.position.z+=dz*k;const h=a.st;a.st+=Math.min(v,L)*4.3;if(go&&Math.floor(h/Math.PI)!=Math.floor(a.st/Math.PI))opt.onStep?.()}
       if(go&&L<=Math.max(v,.03))a.path.shift();
       const want=mv?Math.atan2(dx,dz):Math.sin(i*2.3)*.18;let e=(want-o.rotation.y)%(Math.PI*2);if(e>Math.PI)e-=Math.PI*2;if(e<-Math.PI)e+=Math.PI*2;o.rotation.y+=e*Math.min(1,dt*(mv?10:4));
-      a.w+=((mv?1:0)-a.w)*Math.min(1,dt*9);a.pop=Math.min(1,a.pop+dt*2.5);o.scale.setScalar(SZ*(.02+.98*ease(a.pop)));o.userData.pose(clock,a.w,a.st)});
-    const me=play&&P[G.turn]?.o;ring.visible=!!me;beam.visible=!!me&&['rolling','pick','walk'].includes(s);if(me){ring.position.set(me.position.x,.19,me.position.z);ring.scale.setScalar(1+Math.sin(clock*4)*.07);ring.material.color.set(dark?'#ff4a3a':'#ffe08a');beam.position.copy(ring.position);beam.material.color.copy(ring.material.color);spot.position.set(me.position.x+.7,2,me.position.z+1.7)}
-    spot.intensity+=((me?(dark?9:sus?9:s=='intro'||s=='roll'?6:3):0)-spot.intensity)*Math.min(1,dt*3);spot.color.set(dark?'#ff6a4a':'#fff0d0');
+      a.w+=((mv?1:0)-a.w)*Math.min(1,dt*9);a.pop=Math.min(1,a.pop+dt*2.5);o.scale.setScalar(SZ*(.02+.98*ease(a.pop)));const h=i==G?.turn&&(play||G.phase=='end')?hold:0;if(h>0){o.rotation.y*=1-Math.min(1,dt*6);o.userData.pose(clock,a.w,a.st,0,h,gz,gy)}else o.userData.pose(clock,a.w,a.st);
+      o.visible=!(hold>.02&&i!=G?.turn&&P[G.turn]&&o.position.z>P[G.turn].o.position.z-.15&&Math.abs(o.position.x-P[G.turn].o.position.x)<1.2)});
+    {const m=P[G?.turn]?.o,on=m&&hold>.9&&(play?s=='zarf'?zt()>5.12:kt<.2:G.win>=0&&kt<.8);HG.visible=!!on;if(on){HG.position.set(m.position.x,m.position.y+1.31*SZ,m.position.z+.57*SZ);HG.children.forEach((c,i)=>{const k=LOOK.findLastIndex(t=>zt()>t),u=s=='zarf'&&k==i&&zt()<LOOK[2]+1.1?1:0;c.position.y+=(.0-Math.abs(i-1)*.02+u*.06-c.position.y)*Math.min(1,dt*7)})}}
+    if(play&&(s=='zarf'||s=='verdict')&&me0()){spotH=1}else spotH=0;const me=play&&P[G.turn]?.o;ring.visible=!!me;beam.visible=!!me&&['rolling','pick','walk'].includes(s);if(me){ring.position.set(me.position.x,.19,me.position.z);ring.scale.setScalar(1+Math.sin(clock*4)*.07);ring.material.color.set(dark?'#ff4a3a':'#ffe08a');beam.position.copy(ring.position);beam.material.color.copy(ring.material.color);if(spotH&&hold>.3)spot.position.set(me.position.x+.1,1.15,me.position.z+1.05);else spot.position.set(me.position.x+.7,2,me.position.z+1.7)}
+    spot.intensity+=((me?(spotH&&(hold>.3||zt()>2.4)?(dark?1.4:1.3):dark?9:sus?9:s=='intro'||s=='roll'?6:3):0)-spot.intensity)*Math.min(1,dt*3);spot.color.set(dark?'#ff6a4a':'#fff0d0');
     // zarlar
     const dOn=play&&dv&&(s=='rolling'||s=='pick');dlamp.intensity+=((dOn?4.5:0)-dlamp.intensity)*Math.min(1,dt*6);
     dice.forEach((d,i)=>{const on=dOn&&i<dv.length;if(!on){d.scale.multiplyScalar(1-Math.min(1,dt*6));if(d.scale.x<.05)d.visible=false;return}

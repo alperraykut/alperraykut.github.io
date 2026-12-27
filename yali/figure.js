@@ -19,10 +19,12 @@ export function figure(s){
     add(e.r,W,0);add(e.r*.5,I,e.r*.8,.46);add(e.r*.25,K,e.r*.985,.24);add(e.r*.075,H,e.r*1.04,.3,e.r*.17,e.r*.19);J.head.add(g);J.eyes.push(g)}
   const ph=s*1.7;
   // w: yürüme ağırlığı 0-1, st: adım fazı
-  o.userData={mats,pose(t,w,st,still){const a=Math.sin(st)*w,b=Math.sin(t*1.6+ph)*(1-w);
+  o.userData={mats,pose(t,w,st,still,h=0,gx=0,gy=0){const a=Math.sin(st)*w,b=Math.sin(t*1.6+ph)*(1-w);
     if(J.legL){J.legL.rotation.x=-a*.62;J.legR.rotation.x=a*.62}
     J.armL.rotation.set(a*.5+b*.03,0,.05+b*.012);J.armR.rotation.set(-a*.5+b*.03,0,-.05-b*.012);
     J.up.position.y=J.body.position.y=Math.abs(Math.cos(st))*.022*w;J.up.scale.y=J.body.scale.y=1+b*.004;J.body.rotation.y=a*.05;
     J.head.rotation.set(Math.sin(t*.7+ph)*.035,Math.sin(t*.45+ph*2)*.24*(1-w)+Math.sin(t*1.1+ph)*.04,Math.sin(t*.5+ph)*.03);
-    if(still)J.head.rotation.set(0,-.12,0);const l=still?0:Math.sin(t*.9+ph*3);for(const g of J.eyes)g.rotation.y=l*.16*(1-w)}};
+    if(still)J.head.rotation.set(0,-.12,0);const l=still?0:Math.sin(t*.9+ph*3);for(const g of J.eyes){g.rotation.y=l*.16*(1-w);g.rotation.x=0}
+    if(h>0){const m=(o,x,y,z)=>o.rotation.set(o.rotation.x+(x-o.rotation.x)*h,o.rotation.y+(y-o.rotation.y)*h,o.rotation.z+(z-o.rotation.z)*h),br=Math.sin(t*1.6)*.012; // kartları iki eliyle tutar, sırayla bakar
+      m(J.armL,-1.13+br,0,-.07);m(J.armR,-1.13+br,0,.07);m(J.head,gy*.34,gx*.3,-gx*.05);for(const g of J.eyes){g.rotation.y=g.rotation.y*(1-h)+gx*.3*h;g.rotation.x=gy*.3*h}}}};
   return o}

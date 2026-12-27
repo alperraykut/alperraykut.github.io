@@ -46,7 +46,7 @@ export function start(){
   const [s,w,r]=G.sol,deck=shuf(ALL.map((_,c)=>c).filter(c=>c!=s&&c!=wc(w)&&c!=rc(r)));
   G.players=shuf(G.players);const n=G.players.length;
   G.players.forEach((p,i)=>Object.assign(p,{hand:deck.filter((_,k)=>k%n==i).sort((a,b)=>a-b),seen:[],out:false,at:4,pulled:false}));
-  G.log=[];G.turn=-1;G.round=0;G.sug=G.ver=null;G.phase="play";go("open",7500)}
+  G.log=[];G.turn=-1;G.round=0;G.sug=G.ver=null;G.phase="play";go("open",15500)}
 function next(){const n=G.players.length;
   if(G.players.every(p=>p.out))return finish(-1);
   do G.turn=(G.turn+1)%n;while(G.players[G.turn].out);
@@ -79,7 +79,7 @@ function openAsk(){const g=G.sug,p=me();
 function closeAsk(){const g=G.sug;g.done=true;G.log.unshift({by:g.by,s:g.s,w:g.w,r:g.r,who:g.refs,pass:g.pass});G.log.length=Math.min(G.log.length,40);wait("after",g.by,4200)}
 function accuse(s,w,r){if(!S[s]||!W[w]||!(r>=0&&r<9))return;G.ver={by:G.turn,s,w,r};go("accuse",6800)}
 function judge(){const v=G.ver;if(v.s==G.sol[0]&&v.w==G.sol[1]&&v.r==G.sol[2])return finish(v.by);
-  G.players[v.by].out=true;G.log.unshift({acc:1,...v});go("verdict",5200)}
+  G.players[v.by].out=true;G.log.unshift({acc:1,...v});go("verdict",6200)}
 export function auto(){ // süre doldu, animasyon bitti, bot düşündü ya da TV'den "geç"e basıldı
   const p=me();
   switch(G.sub){
@@ -89,7 +89,8 @@ export function auto(){ // süre doldu, animasyon bitti, bot düşündü ya da T
     case"walk":return p.at<9?wait("ask",G.turn,2600):next();
     case"scene":return openAsk();
     case"refute":[...G.sug.wait].forEach(j=>give(j,pick(matches(j))));return closeAsk();
-    case"accuse":return judge();
+    case"accuse":return go("zarf",10500);
+    case"zarf":return judge();
     case"verdict":return next()}
   const c=[0,1,2].map(k=>ALL.map((_,c)=>c).filter(c=>kind(c)==k&&!knows(p,c)));
   if(p.bot&&c.every(x=>x.length==1)&&(G.sub=="roll"||G.sub=="after"))return accuse(c[0][0],c[1][0]-NS,c[2][0]-NS-NW);
@@ -102,6 +103,10 @@ export function auto(){ // süre doldu, animasyon bitti, bot düşündü ya da T
     let a=(p.bot?open:[]).filter(ok);if(!a.length)a=R.map((_,r)=>r).filter(ok);
     const d=r=>steps(p.at,r)+Math.random();return move(a.map(r=>[d(r),r]).sort((x,y)=>x[0]-y[0])[0][1])}
   if(G.sub=="ask"){if(!p.bot)return next();return ask(pick(c[0]),pick(c[1])-NS)}}
+export function show(k,room){ // deneme sürümünde sahneyi tek başına oynatır: acilis, dogru, yanlis, kimse
+  G=fresh(true);G.show=k;for(let i=0;i<6;i++)addBot();start();if(k=="acilis")return;
+  const [s,w,r]=G.sol;if(room>=0)G.sol[2]=room;G.turn=0;G.round=1;G.players[0].at=G.sol[2];if(k=="kimse")G.players.forEach((p,i)=>p.out=i>0);
+  accuse(k=="dogru"?s:(s+1+Math.random()*(NS-1)|0)%NS,w,G.sol[2])}
 export function again(){G.players.forEach(p=>{delete p.hand;p.out=false;p.at=4});G.phase="lobby";G.sub="";G.gid=rid(6);G.log=[];G.sug=G.ver=G.dice=G.path=null;G.dl=0}
 export function setOpt(o){if(G.phase!="lobby")return;if(["klasik","hizli"].includes(o.mode))G.opt.mode=o.mode;if([0,60,120].includes(o.sure))G.opt.sure=o.sure}
 export const human=()=>G.phase=="play"&&["roll","pick","ask","refute","after"].includes(G.sub)&&G.human;
@@ -123,4 +128,4 @@ export function pub(){const g=G.sug;return{n:G.n,gid:G.gid,phase:G.phase,opt:G.o
   sug:g?{by:g.by,s:g.s,w:g.w,r:g.r,refs:G.sub=="scene"?[]:g.refs,pass:G.sub=="scene"?[]:g.pass,wait:g.wait,done:g.done}:null,ver:G.ver||null,
   players:G.players.map(p=>({name:p.name,s:p.s,out:!!p.out,bot:p.bot,host:!!p.host,at:p.at??4,pulled:!!p.pulled}))}}
 export function priv(i){const p=G.players[i],g=G.sug;return{n:G.n,i,gid:G.gid,hand:p.hand||[],seen:(p.seen||[]).filter(x=>x.by>=0),
-  ask:G.phase=="play"&&G.sub=="refute"&&g.wait.includes(i)?matches(i):null,got:g&&g.by==i&&g.done?g.got:null}}
+  ask:G.phase=="play"&&G.sub=="refute"&&g.wait.includes(i)?matches(i):null,got:g&&g.by==i&&g.done?g.got:null,sol:G.phase=="play"&&p.out?G.sol:null}}
