@@ -124,7 +124,7 @@ function Phone(el,send,O={}){
     const w=P.sug&&s=="refute"&&P.sug.wait.length?n[P.sug.wait[0]]:cur;
     return["w"+P.turn+s,cur?`<div class="wt">${face(w.s)}<h2>${me.out?"Elendin":mine?"":esc(w.name)}</h2></div>${hand()}`:`<div class="wt"><h2>Kartların</h2></div>${hand()}`]}
   function book(){const own=c=>{const x=V.seen.find(x=>x.c==c);return V.hand.includes(c)?V.i:x?x.by:-1};
-    return["book",[[0,"Kim"],[1,"Neyle"],[2,"Nerede"]].map(([k,t])=>`<div><h3>${t}</h3><div class="g${k==2?3:4}">${ALL.map((_,c)=>c).filter(c=>kind(c)==k).map(c=>{const by=own(c),n=note(c),pp=by>=0?[]:Object.entries(n.p).filter(e=>e[1]<3).sort((a,b)=>b[1]-a[1]).slice(0,4),no=by>=0?[]:Object.entries(n.p).filter(e=>e[1]==3);
+    return["book",[[0,"Kim"],[1,"Neyle"],[2,"Nerede"]].map(([k,t])=>`<div><h3>${t}</h3><div class="g${k==2?3:4}">${ALL.map((_,c)=>c).filter(c=>kind(c)==k).map(c=>{const by=own(c),n=note(c),pp=by>=0?[]:Object.entries(n.p).filter(e=>e[1]>0&&e[1]<3).sort((a,b)=>b[1]-a[1]).slice(0,4),no=by>=0?[]:Object.entries(n.p).filter(e=>e[1]==3);
       return `<button class="t ${by>=0?"k":"n"+mark(c)}" data-n="${c}">${by>=0?`<i class="by">${face(P.players[by].s)}</i>`:pp.length?`<span class="pp">${pp.map(([j,v])=>`<i class="v${v}">${face(P.players[j].s)}</i>`).join("")}</span>`:""}${no.length?`<span class="pp no">${no.map(([j])=>`<i>${face(P.players[j].s)}</i>`).join("")}</span>`:""}${n.t?'<span class="nt">✎</span>':""}${art(c)}<b>${c<NS?first(c):ALL[c]}</b></button>`}).join("")}</div></div>`).join("")+`<div><h3><label for="gnote">Notlar</label></h3><textarea id="gnote" maxlength="600">${esc(notes.g||"")}</textarea></div>`,open>=0?sheet(open,own(open)):""]}
   function sheet(c,by){const n=note(c),m=mark(c);
     return `<div class="sheet ${fresh1?"new":""}" data-shut="1"><div role="dialog" aria-label="${ALL[c]}"><div class="sh">${art(c)}<h2>${ALL[c]}</h2><button data-shut="1" aria-label="Kapat">${I.x}</button></div>
@@ -159,7 +159,7 @@ function Phone(el,send,O={}){
   el.addEventListener("click",e=>{if(e.target.classList.contains("sheet")){open=-1;return draw()}const b=e.target.closest("button");if(!b||b.disabled)return;const d=b.dataset;
     if(d.ok||d.no){b.disabled=true;return send({t:d.ok?"ok":"no",u:d.ok||d.no})}
     if(d.bk!=null){back=!!d.bk;return draw()}if(d.back){sel.w0=+d.back;return send({t:"back",s:+d.back})}
-    if(d.shut)open=-1;else if(d.m)setN(open,{m:+d.m});else if(d.pl){const p={...note(open).p};p[d.pl]=((p[d.pl]||0)+1)%4;setN(open,{p})}
+    if(d.shut)open=-1;else if(d.m)setN(open,+d.m?{m:+d.m}:{m:0,p:{}});else if(d.pl){const p={...note(open).p};p[d.pl]=((p[d.pl]||0)+1)%4;setN(open,{p})}
     else if(d.sel)sel[d.sel]=+d.i;else if(d.tab){tab=d.tab;open=-1;if(tab=="oyun")al=false}else if(d.acc!=null){acc=!!d.acc;sel={}}
     else if(d.n){open=+d.n;fresh1=true}
     else if(d.opt)return send({t:"opt",[d.opt]:d.opt=="sure"?+d.v:d.v});
