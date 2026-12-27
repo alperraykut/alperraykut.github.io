@@ -52,7 +52,7 @@ function stage(G){ // {k: sahne anahtarı, c: sınıf, h: içerik, live: sahne d
   if(s=="open")return{k:id,c:"pill",h:""};
   if(s=="intro")return{k:"who"+G.round,c:"low",h:`<div class="who">${face(p.s)}<h2>${esc(p.name)}</h2></div>`};
   if(s=="roll")return{k:"who"+G.round,c:"low",h:`<div class="who">${face(p.s)}<h2>${esc(p.name)}</h2></div>`};
-  if(s=="pick")return{k:id,c:"pill",h:`<div class="sumd">${E.total()}</div>`};
+  if(s=="pick")return{k:id,c:"sumc",h:`<div class="sumd">${E.total()}</div>`};
   if(s=="walk")return{k:id,c:"pill goal",h:`<h2>${R[G.goal]}</h2>`};
   if(s=="scene")return{k:id,c:"three",h:three(G.sug)};
   if(s=="refute"||s=="after"){const g=G.sug,done=s=="after";
@@ -64,7 +64,7 @@ function TV(el,X={}){
   Snd.wind();
   el.innerHTML=`<canvas></canvas><div class="ov"><div class="vig"></div><i class="bar"></i><div class="stage"></div><div class="strip"></div><div class="kn"></div><button class="rq" data-a="qr" hidden></button><div class="ctl"></div></div>`;
   const $=q=>el.querySelector(q),ov=$(".ov"),st=$(".stage"),strip=$(".strip"),ctl=$(".ctl");let k0=null,live0="",side0="",sk="",tm=0,snd="",scene=null,ctl0="",kn0="";
-  import('./scene.js?v=9').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
+  import('./scene.js?v=11').then(m=>document.fonts.load('40px "Yeseva One"').catch(()=>{}).then(()=>{scene=window.__scene=m.createScene($("canvas"),{onStep:()=>Snd.step(),low:innerWidth<700,manual:window.__manual});scene.sync(E.G)})).catch(e=>console.warn("3D açılamadı",e));
   function draw(){const G=E.G,o=stage(G),s=G.sub,cine=["scene","accuse","verdict","open"].includes(s)&&G.phase=="play"||G.phase=="end";
     ov.classList.toggle("cine",cine);ov.classList.toggle("nostrip",G.phase!="play");ov.classList.toggle("dark",s=="verdict");ov.classList.toggle("sus",s=="accuse");
     const fill=()=>{st.className="stage "+o.c;st.innerHTML=o.side!=null?`<div>${o.h}<div class="live">${o.live}</div></div><div class="side">${o.side}</div>`:o.h+`<div class="live">${o.live||""}</div>`;live0=o.live;side0=o.side};
