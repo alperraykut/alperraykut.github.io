@@ -1,5 +1,5 @@
 // Çizimler: portreler, silahlar, odalar, düğme simgeleri
-import {NS,NW} from './engine.js?v=7';
+import {NS,NW} from './engine.js?v=9';
 // Portreler 3D modellerden çekildi
 export const face=i=>`<img class="a" src="face${i}.jpg" alt="" width="320" height="320">`;
 const svg=(bg,b)=>`<svg class="a" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="${bg}"/><circle cx="50" cy="48" r="40" fill="#fff" opacity=".07"/><circle cx="50" cy="48" r="28" fill="#fff" opacity=".07"/>${b}</svg>`;
@@ -26,5 +26,5 @@ const RB=["#5b3b5c","#1f3c66","#7a2f3d","#2c6a74","#3a6b52","#7d4a26","#4a3a4a",
 export const art=c=>c<NS?face(c):c<NS+NW?svg("#3a2748",WI[c-NS]):svg(RB[c-NS-NW],RI[c-NS-NW]);
 export const die=v=>{const P={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[v];return `<svg class="die" viewBox="0 0 60 60" aria-label="${v}"><rect x="2" y="2" width="56" height="56" rx="12" fill="#fbf4e2"/>${P.map(k=>`<circle cx="${15+k%3*15}" cy="${15+(k/3|0)*15}" r="5.5" fill="${v==1?"#b3272d":"#2a1c24"}"/>`).join("")}</svg>`};
 const ic=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-export const I={ff:ic('<path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/>'),skip:ic('<path d="M5 5l10 7-10 7zM19 5v14"/>'),snd:ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9q2 3 0 6M20 6q4 6 0 12"/>'),mute:ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>'),fs:ic('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),x:ic('<path d="M6 6l12 12M18 6L6 18"/>'),
+export const I={ff:ic('<path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/>'),skip:ic('<path d="M5 5l10 7-10 7zM19 5v14"/>'),snd:ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9q2 3 0 6M20 6q4 6 0 12"/>'),mute:ic('<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>'),fs:ic('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),qr:ic('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2"/>'),x:ic('<path d="M6 6l12 12M18 6L6 18"/>'),
  play:ic('<path d="M12 3a4 4 0 0 1 2 7.5l3 9.5H7l3-9.5A4 4 0 0 1 12 3zM5 21h14"/>'),book:ic('<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM9 8h6M9 12h6"/>'),hist:ic('<path d="M12 7v5l3 2M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4"/>')};
