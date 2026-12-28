@@ -1,5 +1,5 @@
 // Ziyaretçi rozetleri ve simgeler: hepsi bu oyun için çizildi
-import {S,COL} from './engine.js?v=6';
+import {S,COL} from './engine.js?v=7';
 const eye=(x,y,r=3.4)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#1b1420"/><circle cx="${x+1}" cy="${y-1.2}" r="${r*.32}" fill="#fff"/>`,P="#fff3dc",D="#1b1420";
 const A=[
 `<path d="M22 30L30 40H70L78 30V66Q78 86 50 86T22 66Z" fill="${P}"/><circle cx="38" cy="54" r="13" fill="#c98b4a"/><circle cx="62" cy="54" r="13" fill="#c98b4a"/>${eye(38,54,6)}${eye(62,54,6)}<path d="M50 60l-5 7 5 8 5-8z" fill="#e8973a"/>`,

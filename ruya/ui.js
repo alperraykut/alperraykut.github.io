@@ -1,6 +1,6 @@
 // Bağlantı, TV katmanı, telefon ekranı ve açılış
-import * as E from './engine.js?v=6';
-import {face,img,I} from './art.js?v=6';
+import * as E from './engine.js?v=7';
+import {face,img,I} from './art.js?v=7';
 const {S,MIN,MAX,HANG0,HANG1,LIT0,LIT1,GS0,GS1}=E;
 const LIVE=location.hostname=="alperraykut.github.io"||!!window.__live; // site dışında: tek ekranda deneme
 const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -60,13 +60,13 @@ function TV(el,X={}){
         if(s!="reveal")return`<div class="tag">${vt?vh:""}<b class="no">${i+1}</b></div>`;
         return`<div class="tag ${i==r?"ok":""}">${vh}</div>`}).join("")}
     if(!key)return;const W=el.clientWidth,ph=innerWidth<900&&!LIVE;[...lb.children].forEach((d,i)=>{const r=rs[i];if(!r)return;d.style.transform=`translate(${r.x}px,${r.y}px)`;d.style.width=r.w+"px";d.style.height=r.h+"px";d.style.fontSize=Math.max(7,r.w*.1)+"px";d.style.opacity=s=="hang"?(e>HANG0+rs.length*HANG1+500?1:0):s=="lights"?(r.l<.4?.22:1):1})};
-  import('./scene.js?v=6').then(m=>{scene=window.__scene=m.createScene($("canvas"),{low:innerWidth<700,manual:window.__manual,onFrame});scene.sync(E.G)}).catch(e=>{console.warn("3B açılamadı",e);el.classList.add("no3d")});
+  import('./scene.js?v=7').then(m=>{scene=window.__scene=m.createScene($("canvas"),{low:innerWidth<700,manual:window.__manual,onFrame});scene.sync(E.G)}).catch(e=>{console.warn("3B açılamadı",e);el.classList.add("no3d")});
   function draw(){const G=E.G,o=stage(G),s=G.sub,play=G.phase=="play";
-    ov.classList.toggle("cine",play&&["open","hang","lights"].includes(s));ov.classList.toggle("nostrip",!play||["open","hang","lights","clued"].includes(s));
+    ov.classList.toggle("cine",play&&["open","hang","lights"].includes(s));ov.classList.toggle("rvl",s=="reveal");ov.classList.toggle("nostrip",!play||["open","hang","lights","clued"].includes(s));
     const fill=()=>{st.className="stage "+o.c;st.innerHTML=o.side!=null?`<div>${o.h}<div class="live">${o.live}</div></div><div class="side">${o.side}</div>`:o.h+`<div class="live">${o.live||""}</div>`;live0=o.live;side0=o.side};
     if(o.k!=k0){const had=k0!=null;k0=o.k;clearTimeout(tm);if(had){st.classList.add("off");tm=setTimeout(fill,320*E.SP.v)}else fill()}
     else if(!st.classList.contains("off")){if(o.live!=live0&&st.querySelector(".live"))st.querySelector(".live").innerHTML=live0=o.live||"";if(o.side!=side0&&st.querySelector(".side"))st.querySelector(".side").innerHTML=side0=o.side}
-    const nk=G.gid+G.players.map(p=>p.tok).join();if(nk!=sk){sk=nk;strip.innerHTML=G.players.map(p=>`<div class="med">${face(p.s)}<u></u><b>${esc(p.name)}</b>${BEK}<em></em></div>`).join("")}
+    const nk=G.gid+G.players.map(p=>p.tok).join();if(nk!=sk){sk=nk;strip.innerHTML=G.players.map(p=>`<div class="med">${face(p.s)}<u></u><b>${esc(p.name)}</b><i class="anl">Anlatıcı</i>${BEK}<em></em></div>`).join("")}
     [...strip.children].forEach((m,i)=>{const p=G.players[i],w=(G.need||[]).includes(i),act=s=="put"||s=="vote",gn=s=="reveal"&&G.gain?G.gain[i]:0;m.classList.toggle("on",i==G.turn);m.classList.toggle("w",w);m.classList.toggle("dn",act&&!w&&i!=G.turn);
       const u=m.querySelector("u"),pt=String((p.pt||0)-0);if(u.textContent!=pt){if(s=="reveal"&&u.textContent)setTimeout(()=>u.textContent=String(E.G.players[i]?.pt??pt),3400*E.SP.v);else u.textContent=pt}
       const em=m.querySelector("em"),t=gn?"+"+gn:"";if(em.textContent!=t)em.textContent=t});
@@ -105,6 +105,7 @@ function Phone(el,send,O={}){
   const hand=(on)=>`<div class="hd ${on?"":"idle"}">${V.hand.map(c=>`<button data-big="${c}" aria-label="Resmi büyüt">${img(c)}</button>`).join("")}</div>`;
   const wait=(p,h,t="")=>`<div class="wl">${face(p.s)}<div><h2>${h}</h2>${t?`<p>${t}</p>`:""}</div></div>`;
   function game(){
+    const sahip=i=>i==V.i?"Senin resmin":esc(P.players[i].name)+" verdi",gelen=()=>`<div class="hd tah">${(V.gel||[]).map(([j,c])=>`<div class="${j==V.i?"bn":""}">${img(c)}<i class="kim">${sahip(j)}</i></div>`).join("")}</div>`;
     const n=P.players,me=n[V.i],s=P.sub,cur=n[P.turn],mine=P.turn==V.i,need=P.need.includes(V.i);
     if(P.phase=="lobby"){const bots=n.filter(p=>p.bot).length,hw=`<button class="go q" data-rules="1">${rules?"Kuralları kapat":"Nasıl oynanır?"}</button>${rules?HOW:""}`;if(!me.host)return["lw"+rules,`<div class="wt">${face(me.s)}<h2>${esc(me.name)}</h2><p>${n.length} kişi hazır</p></div>${hw}`];
       return["ls"+rules,`<h2>${n.length} kişi</h2>${settings(P.opt)}<p class="note">${P.opt.hedef} puana ilk ulaşan kazanır</p><div class="step"><button data-t="unbot" aria-label="Bot çıkar">−</button><b>${bots} bot</b><button data-t="bot" aria-label="Bot ekle">+</button></div>${hw}<button class="go" data-t="start" ${n.length<MIN?"disabled":""}>${n.length<MIN?`En az ${MIN} kişi`:"Başlat"}</button>`]}
@@ -112,11 +113,12 @@ function Phone(el,send,O={}){
     const q=P.clue==null?"":`<div class="qt">${P.clue?`“${esc(P.clue)}”`:`<i class="ic">${I.say}</i>Sesli ipucu`}</div>`;
     if(s=="open")return["open",`<h2>Elindeki resimler</h2>${hand()}`];
     if(s=="intro"||s=="clue")return mine?["cl"+P.round,`<h2>Sıra sende: bir resim seç</h2>${hand(s=="clue")}`]:["cw"+P.round,wait(cur,esc(cur.name)+" düşünüyor","Elindeki resimlere bak")+hand()];
-    if(s=="clued"||s=="put"){if(mine)return["pw"+P.round,q+`<p class="note">Diğerleri resim seçiyor. Belli etme!</p>`+(V.mine.length?`<div class="one">${img(V.mine[0],1)}</div>`:"")];
+    if(s=="clued"||s=="put"){if(mine)return["pw"+P.round,q+`<p class="note">Resimler sana geliyor. Belli etme!</p>`+gelen()];
       if(need||s=="clued")return["pt"+P.round,q+`<h2>${P.per==2?(V.mine.length?"Bir resim daha seç":"En uygun 2 resmini seç"):"En uygun resmini seç"}</h2>${hand(1)}`];
       return["pd"+P.round,q+`<p class="note">Resmini koydun, diğerleri bekleniyor</p><div class="one">${V.mine.map(c=>img(c)).join("")}</div>`]}
+    if(s=="hang"&&mine)return["hm"+P.round,q+`<p class="note">Resimler TV'de asılıyor</p>`+gelen()];
     if(s=="hang")return["hg"+P.round,q+`<div class="wt"><h2>TV'ye bak</h2><p>Resimler asılıyor</p></div>`];
-    if(mine&&(s=="vote"||s=="hold")){const t=V.tah||[];return["vm"+P.round+s,q+`<p class="note">${s=="hold"?"Tahminlerin hepsi sende":"Tahminler sende toplanıyor, belli etme"}</p><div class="hd tah">${P.wall.map((c,k)=>`<div class="${V.own.includes(k)?"bn":""}">${img(c)}<b class="no">${k+1}</b><p>${t.filter(x=>x[1]==k).map(x=>`<span>${esc(n[x[0]].name)}</span>`).join("")}</p></div>`).join("")}</div>${s=="hold"?'<button class="go dev" data-t="place">Tahminleri yerleştir</button>':""}`]}
+    if(mine&&(s=="vote"||s=="hold")){const t=V.tah||[];return["vm"+P.round+s,q+`<p class="note">${s=="hold"?"Tahminlerin hepsi sende":"Tahminler sende toplanıyor, belli etme"}</p><div class="hd tah">${P.wall.map((c,k)=>`<div class="${V.own.includes(k)?"bn":""}">${img(c)}<b class="no">${k+1}</b><i class="kim">${(o=>o?sahip(o[0]):"")((V.gel||[]).find(x=>x[1]==c))}</i><p>${t.filter(x=>x[1]==k).map(x=>`<span>${esc(n[x[0]].name)}</span>`).join("")}</p></div>`).join("")}</div>${s=="hold"?'<button class="go dev" data-t="place">Tahminleri yerleştir</button>':""}`]}
     if(s=="hold")return["ho"+P.round,q+`<div class="wt">${face(cur.s)}<h2>Tahminler ${esc(cur.name)} kişisinde</h2><p>Birazdan TV'ye yerleştirecek</p></div>`];
     if(s=="vote"){
       if(!need)return["vd"+P.round,q+`<p class="note">Oyun verildi, diğerleri bekleniyor</p><div class="one">${V.voted>=0?img(P.wall[V.voted],1):""}</div>`];
@@ -180,7 +182,7 @@ if(!LIVE){
   addEventListener("keydown",e=>{if(e.target.tagName=="INPUT"||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=e.key.toLowerCase();if(k=="f"&&(big||innerWidth>=900))fs();else if(k=="t"&&big)tel();else if(k=="escape"&&big)setBig(false)});
   const draw=TV(app.querySelector(".tv"),{big:()=>big,fs,tel}),ph=Phone(app.querySelector(".ph"),a=>{E.act(ME,a);if(a.t=="join")while(E.G.players.length<5){E.addBot();E.commit()}});
   E.hook(()=>{lay();draw();if(E.G.show)return;store.set(HK,E.G);const i=E.G.players.findIndex(p=>p.tok==ME);ph(E.pub(),i<0?null:E.priv(i))});E.commit();window.__E=E;
-}else import(window.__live||"./net.js?v=6").then(ROOM?guest:PAIR?pairTV:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
+}else import(window.__live||"./net.js?v=7").then(ROOM?guest:PAIR?pairTV:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
 
 async function guest(N){ // telefon: önce kapıyı çalar, izin verilince oyuna bağlanır
   app.innerHTML=`<div class="ph solo"></div>`;const b=`rooms/${ROOM}`,O={net:1};

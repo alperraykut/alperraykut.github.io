@@ -1,7 +1,7 @@
 // 3B gece müzesi. Sadece durumu çizer: kamera, tablolar, paketler, ışıklar.
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {el,HANG0,HANG1,LIT0,LIT1} from './engine.js?v=6';
+import {el,HANG0,HANG1,LIT0,LIT1} from './engine.js?v=7';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=t=>{t=cl(t);return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t;
 const canvas=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 let sd=7;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;

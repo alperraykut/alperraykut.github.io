@@ -1,5 +1,5 @@
 // Oyun kuralları. Ekrandan bağımsız: hakem TV sayfasıdır, telefonlar sadece istek yollar.
-import {TH} from './themes.js?v=6';
+import {TH} from './themes.js?v=7';
 export const S=["Baykuş","Tilki","Kedi","Güve","Kirpi","Balık","Tavşan","Kuzgun"];
 export const COL=["#c98b4a","#e0703c","#7f77c9","#b9a06a","#9c7258","#2f9fb0","#d987a4","#5f7fa8"];
 export const BN=["Zeynep","Mert","Elif","Kerem","Defne","Emre","Selin","Burak","Ece","Onur","Derya","Tolga"];
@@ -109,4 +109,5 @@ export function pub(){const s=G.sub||"",seen=["vote","hold","guess","ready","lig
     votes:["guess","ready","lights"].includes(s)?G.votes:null,
     players:G.players.map(p=>({name:p.name,s:p.s,bot:p.bot,host:!!p.host,pt:p.pt||0}))}}
 export function priv(i){const p=G.players[i];return{n:G.n,i,gid:G.gid,hand:p.hand||[],fener:!!p.fener,
-  mine:["put","hang","clued"].includes(G.sub)?(G.wall||[]).filter(w=>w.by==i).map(w=>w.c):[],own:G.sub=="vote"?G.wall.map((w,k)=>w.by==i?k:-1).filter(k=>k>=0):[],voted:G.votes?.[i]?.k??-1,tah:G.phase=="play"&&i==G.turn&&["vote","hold"].includes(G.sub)?Object.entries(G.votes).map(([j,v])=>[+j,v.k]):null}}
+  mine:["put","hang","clued"].includes(G.sub)?(G.wall||[]).filter(w=>w.by==i).map(w=>w.c):[],own:G.sub=="vote"?G.wall.map((w,k)=>w.by==i?k:-1).filter(k=>k>=0):[],voted:G.votes?.[i]?.k??-1,gel:G.phase=="play"&&i==G.turn&&["put","hang","vote","hold","guess","ready"].includes(G.sub)?G.wall.map(w=>[w.by,w.c]):null, // sadece anlatan görür
+  tah:G.phase=="play"&&i==G.turn&&["vote","hold"].includes(G.sub)?Object.entries(G.votes).map(([j,v])=>[+j,v.k]):null}}
