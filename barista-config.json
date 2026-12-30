@@ -1,3 +1,6 @@
 {
-  "sushi": { "ios": true, "android": true }
+  "sushi": { "ios": true, "android": true },
+  "pizza": { "ios": true, "android": false },
+  "xmasEnd": "2027-01-31",
+  "forceUpdate": false
 }

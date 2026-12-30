@@ -1,0 +1,4 @@
+{
+  "pizza": { "ios": true, "android": false },
+  "barista": { "ios": true, "android": true }
+}
