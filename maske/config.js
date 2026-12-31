@@ -1,0 +1,2 @@
+// Firebase'in tarayıcıya açık proje kimliği. Şifre değildir: erişimi veritabanı kuralları (rules.json) denetler.
+export const CONFIG={apiKey:"AIzaSyAzu9Tj4ds1iw-74m6_suvKM9_Bwcf5I4w",authDomain:"yalida-gece-yarisi.firebaseapp.com",databaseURL:"https://yalida-gece-yarisi-default-rtdb.europe-west1.firebasedatabase.app",projectId:"yalida-gece-yarisi",appId:"1:575147162503:web:f205cdf39eca644eedb122"};
