@@ -96,3 +96,7 @@ h1,h2{font-family:var(--h);font-weight:400;line-height:1.08;margin:0}p{margin:0}
 @container (max-width:640px){.top h1{font-size:2.6em}.sml h1{font-size:2.2em}.low{padding-bottom:9em}.say h1{font-size:4em}.unm h1{font-size:5em}}
 .strip{left:1em;right:1em}.med,.med.on,.rvl .med.on{flex:0 1 11.5em;width:auto}.ip i{overflow-wrap:normal;white-space:nowrap}.rvl .ip{display:none}
 .cards div{font-size:min(1.75em,2.9cqw)}
+.sk{display:flex;gap:1.2em;margin-top:.5em}.sk span{display:grid;justify-items:center;font-size:1.3em;font-weight:600;background:#16080fd0;border-radius:.6em;padding:.3em 1.2em .45em}.sk b{font:400 2.6em/1.05 var(--h)}.sk .k{background:var(--go);color:#2a1408;text-shadow:none}
+.yn{position:sticky;bottom:0;z-index:2}.yn .q{background:#5b2a3c}.ph main>.yn{flex:none}
+.nt{color:#e9e2ee;text-shadow:0 0 .4em #7d6a90,0 .05em .2em #000}
+.wrd h1{top:auto;bottom:4.1em;font-size:5em}.wrd:has(h1) h2{opacity:1;animation:none}.wrd:has(h1) h2{position:absolute;top:1.3em;left:0;right:0}

@@ -6,8 +6,8 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {el,UM,TR,CNT0,CNT1} from './engine.js?v=1';
-import {makeGuest,surf,gold,cloakG,capeG,hoodG} from './guest.js?v=1';
+import {el,UM,TR,CNT0,CNT1,PK0,PK1,PKW} from './engine.js?v=2';
+import {makeGuest,faceTex,surf,gold,cloakG,capeG,hoodG} from './guest.js?v=2';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ease=t=>{t=cl(t);return t*t*(3-2*t)},mix=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
 const canvas=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t};
 let sd=11;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
@@ -104,7 +104,7 @@ export function createScene(cv,o={}){
     if(s=='open'){const k=ease(e/6800),q=ease((e-2500)/6000);return[V(mix(-2.6,0,k),mix(5.9,2.05,k),mix(1.2,z,k)),V(mix(.5,0,q),mix(5.3,1.12,q),mix(-6,0,q))]}
     if(s=='deal'){const k=ease(e/5200);return[V(mix(1.6,-.8,k),mix(2.7,1.9,k),z*mix(1.02,.93,k)),V(0,mix(1.9,1.2,k),0)]}
     if(s=='clue'||s=='clued'){const g=GS[G.turn];if(!g)return[P,K];const sd=g.x>0?-.75:.75;const[a,b]=near(g,s=='clue'?4.4:3.7,.02,sd+Math.sin(t*.3)*.12,s=='clue'?1.3:1.22);return[a,b]}
-    if(s=='talk')return[V(Math.sin(t*.2)*z*.16,1.95,z*.97),K];
+    if(s=='talk'||s=='ask')return[V(Math.sin(t*.2)*z*.16,1.95,z*.97),K];
     if(s=='count'||s=='vote'||s=='tie'){const q=s=='count'?ease(e/9000)*.05:0;return[V(Math.sin(t*.16)*.25,2.15,z*(1.06-q)),V(0,1.32,0)]}
     if(s=='unmask'||s=='guess'||s=='pick'){const g=GS[G.out];if(!g)return[P,K];if(s=='unmask'){const k=ease(e/4800),q=ease((e-UM.on)/2600);return[V(g.x+mix(1.1,.12,k),1.85,g.z+mix(4.2,2.1,k)+q*.7),V(g.x,mix(1.5,1.84,k)-q*.12,g.z)]}
       return[V(g.x+Math.sin(t*.35)*.2,1.8,g.z+3.4),V(g.x,1.36,g.z)]}
@@ -138,14 +138,14 @@ export function createScene(cv,o={}){
     GS.forEach((g,i)=>{const u=g.g.userData;u.in=Math.min(1,(u.in??1)+dt/1.4);const a=ease(u.in);u.fx=u.fx==null||first?g.x:u.fx+(g.x-u.fx)*(1-Math.exp(-dt*4));
       const br=Math.sin(t*1.25+i*1.7);g.g.position.set(u.fx,-(1-a)*.05,g.z-(1-a)*3);g.g.rotation.y=g.ry+Math.sin(t*.35+i*2.1)*.05;g.g.scale.set(1,1+br*.004,1);g.g.visible=u.in>.02;
       // başlar konuşana döner
-      let ty=Math.sin(t*.5+i*1.9)*.16,tx=Math.sin(t*.42+i)*.03,lk=null;if(play&&(s=='clue'||s=='clued')&&i!=G.turn)lk=GS[G.turn];if((U||s=='guess'||s=='pick')&&i!=G.out)lk=GS[G.out];if(X&&e>TR.stop&&i!=G.look)lk=GS[G.look];if(s=='talk'&&play){const q=GS[(Math.floor(t/2.6+i*.37)*7+i*3)%n];if(q!=g)lk=q}
+      let ty=Math.sin(t*.5+i*1.9)*.16,tx=Math.sin(t*.42+i)*.03,lk=null;if(play&&(s=='clue'||s=='clued')&&i!=G.turn)lk=GS[G.turn];if((U||s=='guess'||s=='pick')&&i!=G.out)lk=GS[G.out];if(X&&e>TR.stop&&i!=G.look)lk=GS[G.look];if((s=='talk'||s=='ask')&&play){const q=GS[(Math.floor(t/2.6+i*.37)*7+i*3)%n];if(q!=g)lk=q}
       if(lk)ty=Math.atan2((lk.x-g.x)*1.0,1.9)*.85;if(play&&i==G.turn&&(s=='clue'||s=='clued')||U&&i==G.out||X&&i==G.look&&e>TR.stop||(s=='guess'||s=='pick')&&i==G.out||G.phase=='end'){ty=Math.sin(t*.6)*.05;tx=0}
       const f=offAt(i),tr=(U&&i==G.out&&e<UM.dark?ease((e-1500)/3200):X&&i==G.look&&e<TR.dark?ease((e-TR.stop+400)/1100):0);
       u.ry=first?ty:(u.ry??0)+(ty-(u.ry??0))*(1-Math.exp(-dt*3.2));g.head.rotation.set(tx+(tr?Math.sin(t*41)*.012*tr:0),u.ry,tr?Math.sin(t*37)*.018*tr:Math.sin(t*.6+i)*.015);
       const m=g.mask;if(f<0){m.position.set(tr?Math.sin(t*53)*.004*tr:0,tr?Math.sin(t*47)*.003*tr:0,.17+tr*.012);m.rotation.set(0,0,tr?Math.sin(t*31)*.03*tr:0);m.visible=true}
       else{const q=f/1000,y=-2.3*q*q-.0,fl=-(1.84/1.22)+.07;if(y>fl){m.position.set(.02*q,y,.17+q*.5);m.rotation.set(-q*2.6,q*.5,q*.7)}else{m.position.set(.1,fl,.62);m.rotation.set(-1.42,.12,.5)}}
       g.ev.material.opacity=0;g.gl.material.opacity=0;
-      if(f>=0){const on=f-(U?UM.on-UM.dark-350:TR.on-TR.dark-350),now=(U&&i==G.out)||(X&&i==G.look),k=now?ease(on/500):1;if(imp(i)){const fl=now&&on<700?(Math.sin(on*.07)>-.2?1:.3):1;g.ev.material.opacity=k*fl*(.88+Math.sin(t*9)*.08);evil.position.set(u.fx,1.75,g.z+.75);const q=k*fl*(now?6.5:s=='guess'||s=='pick'?5:2)*(1+Math.sin(t*8)*.1);if(q>evil.intensity){evil.intensity=q}if(now||s=='guess'||s=='pick'){smOn=i;eT=on}}
+      if(f>=0){const on=f-(U?UM.on-UM.dark-350:TR.on-TR.dark-350),now=(U&&i==G.out)||(X&&i==G.look),k=now?ease(on/500):1;if(imp(i)){const we=s=='pick'?e-PK0-(G.gone||[]).length*PK1-PKW:1e5,gd=G.got&&i==G.out&&we>0&&['pick','truth','reveal'].includes(s),mp=faceTex(gd);if(g.ev.material.map!=mp){g.ev.material.map=mp}if(gd&&s=='pick'){g.gl.material.opacity=ease(we/500)*.45;good.position.set(u.fx,1.85,g.z+.8);good.intensity=ease(we/400)*2.6;bfOn=i;eT=we}const fl=now&&on<700?(Math.sin(on*.07)>-.2?1:.3):1;g.ev.material.opacity=k*fl*(.88+Math.sin(t*9)*.08);evil.position.set(u.fx,1.75,g.z+.75);const q=k*fl*(now?6.5:s=='guess'||s=='pick'?5:2)*(1+Math.sin(t*8)*.1);if(!gd&&q>evil.intensity){evil.intensity=q}if(!gd&&(now||s=='guess'||s=='pick')){smOn=i;eT=on}}
         else{g.gl.material.opacity=k*(now?.95:.5);good.position.set(u.fx,1.85,g.z+.7);good.intensity=k*(now?7:2.5);if(now){bfOn=i;eT=on}}}});
     // altın kelebekler
     bf.visible=bfOn>=0&&eT>0;if(bf.visible){const g=GS[bfOn],M=new THREE.Matrix4(),q=new THREE.Quaternion(),eu=new THREE.Euler();bs.forEach((b,j)=>{const a=Math.max(0,eT-b.d)/1000,r=.14+a*b.o*.42,y=1.85+a*b.u*.6+Math.sin(a*4+j)*.12,sc0=a>0?b.s*.55*cl(a*3)*cl((5.2-a)*.8):0,an=b.a+a*.9;for(const k of[0,1]){const fp=Math.sin(a*b.f+j)*1.05;eu.set(-.5,(k?Math.PI:0)+(k?-1:1)*fp,.4*Math.sin(j+a));q.setFromEuler(eu);M.compose(V(g.x+Math.cos(an)*r,y,g.z+.3+Math.sin(an)*r*.35),q,V(sc0,sc0,sc0));bf.setMatrixAt(j*2+k,M)}});bf.instanceMatrix.needsUpdate=true}

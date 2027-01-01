@@ -1,6 +1,6 @@
 // Bağlantı, TV katmanı, telefon ekranı ve açılış
-import * as E from './engine.js?v=1';
-import {face,I} from './art.js?v=1';
+import * as E from './engine.js?v=2';
+import {face,I} from './art.js?v=2';
 const {S,MIN,MAX,CNT0,CNT1,UM,TR,PK0,PK1,PKW}=E;
 const LIVE=location.hostname=="alperraykut.github.io"||!!window.__live; // site dışında: tek ekranda deneme
 const esc=t=>String(t).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -29,7 +29,7 @@ const Snd=(()=>{let c,out,mus,on=store.get("maske-ses")!==false,nb,want=0,bar=0,
     mask(from,T,ev,v){const s=1/1000*v;beat(from*s,T.dark*s);tone(70,from*s,(T.dark-from)*s,.07,"sawtooth",140);const k=T.dark*s;hit(k,500,.12,1.2,2);for(const [d,f] of [[.95,2100],[1.12,1700],[1.22,2400]].map(x=>[x[0]*v,x[1]]))hit(k+d,f,.09,1,7);
       const o=T.on*s;if(ev){for(const f of[55,58.3,82.4,116.5])tone(f,o,3.4,.17,"sawtooth",f*.8);tone(740,o,1.6,.07,"square",180);hit(o,180,1.8,1.3,.8);for(let i=0;i<6;i++)tone(196-i*9,o+1.2+i*.17,.15,.13,"sawtooth",150-i*9)}else{[523.3,659.3,784,1046.5,1318.5,1568].forEach((f,i)=>tone(f,o+i*.09,2.4,.1,"triangle"));for(let i=0;i<14;i++)tone(1800+Math.random()*2200,o+.4+i*.12,.5,.022)}},
     sweep(v){for(let i=0;i<13;i++){const t=Math.pow(i/13,1.7)*3.9*v;hit(t,900+i*40,.07,.8,8);tone(196+i*8,t,.18,.06)}},
-    pick(n,ok,v){for(let i=0;i<n;i++)hit((PK0+i*PK1)/1000*v,700,.12,1,6);const a=(PK0+n*PK1)/1000*v,b=a+PKW/1000*v;beat(a,b);if(ok){[392,466,622].forEach(f=>tone(f,b,2.2,.1,"sawtooth",f*.94));tone(98,b,2.4,.2,"sawtooth")}else [523.3,659.3,784,1046.5].forEach((f,i)=>tone(f,b+i*.11,2,.12,"triangle"))},
+    pick(n,ok,v){for(let i=0;i<n;i++)hit((PK0+i*PK1)/1000*v,700,.12,1,6);const a=(PK0+n*PK1)/1000*v,b=a+PKW/1000*v;beat(a,b);if(ok)[523.3,659.3,784,1046.5,1318.5].forEach((f,i)=>tone(f,b+i*.1,2.2,.12,"triangle"));else [392,349.2,293.7].forEach((f,i)=>tone(f,b+i*.22,1.3,.12,"triangle"))},
     score(){[440,554.4,659.3].forEach((f,i)=>tone(f,i*.12,1.8,.09,"triangle"))},win(){[262,330,392,523,659,784].forEach((f,i)=>tone(f,i*.14,2.4,.15,"triangle"));[523,659,784,1047].forEach((f,i)=>tone(f,1.4+i*.2,2.6,.1))}}})();
 
 // ---------- TV ----------
@@ -37,9 +37,10 @@ let qrSvg="",gate=null;
 const NAME="Son Maske";
 const newG=d=>E.fresh(d,store.get("maske-used")||[]);
 const seg=(o,k,list)=>`<div class="seg">${list.map(([v,l])=>`<button data-opt="${k}" data-v="${v}" aria-pressed="${o[k]==v}">${l}</button>`).join("")}</div>`;
-const settings=(o,n)=>seg(o,"tur",[[3,"3 tur"],[5,"5 tur"],[8,"8 tur"]])+seg(o,"lap",[[1,"1 ipucu"],[2,"2 ipucu"]])+(n>=6?seg(o,"sah",[[1,"1 sahtekâr"],[2,"2 sahtekâr"]]):"")+seg(o,"sure",[[0,"Süresiz"],[1,"Süreli"]]);
+const settings=(o,n)=>seg(o,"tur",[[3,"3 tur"],[5,"5 tur"],[8,"8 tur"]])+(n>=6?seg(o,"sah",[[1,"1 sahtekâr"],[2,"2 sahtekâr"]]):"")+seg(o,"sure",[[0,"Süresiz"],[1,"Süreli"]]);
 const BEK='<i class="bk" aria-label="bekleniyor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12M6 21h12M7.500 3c0 5 4.500 6 4.500 9s-4.500 4-4.500 9M16.500 3c0 5-4.500 6-4.500 9s4.500 4 4.500 9"/></svg></i>';
 const at=ms=>`style="animation-delay:${((ms-E.el())/1000*E.SP.v).toFixed(2)}s"`; // sahnenin o anında belirsin, sayfa yenilense de
+const wn=x=>typeof x=="number"?E.W[x].w:x; // eski kayıtlarda numara
 const names=(a,n)=>a.map(i=>esc(n[i].name)).join(a.length==2?" ve ":", ");
 function stage(G){
   const n=G.players,s=G.sub,p=n[G.turn];
@@ -54,36 +55,38 @@ function stage(G){
   if(s=="clue")return{k:"c"+R+"."+G.clues.length,c:"low",h:`<div class="who">${face(p.s)}<div><h2>${esc(p.name)}</h2><p>ipucu yazıyor</p></div></div>`};
   if(s=="clued")return{k:"e"+R+"."+G.clues.length,c:"say",h:`<h1>${esc(G.clues.at(-1).x)}</h1>`};
   if(s=="talk")return{k:"t"+R,c:"top",h:`<h1>Kim sahtekâr?</h1><p>Konuşun, hazır olan telefonundan bassın</p>`};
+  if(s=="ask")return{k:"q"+R+"."+G.el,c:"top",h:`<p>${G.el}. el bitti</p><h1>Oylama olsun mu?</h1><p>Konuşun, telefonundan seç</p>`};
+  if(s=="asked")return{k:"qa"+R+"."+G.el,c:"top qs",h:`<h1>${G.ask.go?"Oylamaya geçiyoruz":G.ask.y==G.ask.n?"Eşit, bir el daha!":"Bir el daha!"}</h1><div class="sk"><span class="${G.ask.go?"k":""}"><b>${G.ask.y}</b>Oylama</span><span class="${G.ask.go?"":"k"}"><b>${G.ask.n}</b>Devam</span></div>`};
   if(s=="tie")return{k:"b"+R,c:"top",h:`<h1>Berabere!</h1><p>${names(G.tie,n)} arasında yeniden oylanıyor</p>`};
   if(s=="vote")return{k:"v"+R+!!G.tie,c:"top",h:`<h1>Oy zamanı</h1><p>${G.tie?names(G.tie,n)+" arasından seç":"Sahtekârı telefonundan seç"}</p>`};
   if(s=="count")return{k:"o"+R+!!G.tie,c:"top sml",h:`<h1>Oylar</h1>`};
   if(s=="unmask"){const o=n[G.out],im=G.imp.includes(G.out);return{k:"u"+R,c:"unm",h:`<h2 class="tz">${esc(o.name)}</h2><h1 class="${im?"kz":"al"}" ${at(UM.txt)}>${im?"Sahtekâr!":"Masum!"}</h1>`}}
   if(s=="truth"){const o=n[G.look];return{k:"y"+R+"."+G.shown.length,c:"unm",h:`<h2 class="tz">${G.imp.length>1&&G.shown.some(i=>G.imp.includes(i))?"Diğer sahtekâr kim?":"Peki sahtekâr kim?"}</h2><h1 class="kz" ${at(TR.txt)}>${esc(o.name)}</h1>`}}
-  if(s=="guess"||s=="pick"){const a=PK0+(G.gone||[]).length*PK1+PKW;return{k:s+R,c:"wrd",h:`<h2>${s=="guess"?"Son şans: kelimeyi bilirse turu çalar":esc(n[G.out].name)+" seçti"}</h2><div class="cards">${G.opts.map(w=>{const g=s=="pick"?G.gone.indexOf(w):-1,r=w==G.w;return`<div class="${s=="pick"?(g>=0?"gn0":r?"rgt":"wrg")+(w===G.pickW?" pk":""):""}" ${s=="pick"?at(g>=0?PK0+g*PK1:a):""}>${esc(E.W[w].w)}</div>`}).join("")}</div>${s=="pick"?`<h1 class="${G.got?"kz":"al"}" ${at(a+350)}>${G.got?"Bildi!":"Bilemedi!"}</h1>`:""}`}}
+  if(s=="guess"||s=="pick"){const a=PK0+(G.gone||[]).length*PK1+PKW;return{k:s+R,c:"wrd",h:`<h2>${s=="guess"?"Son şans: kelimeyi bilirse turu çalar":esc(n[G.out].name)+" seçti"}</h2><div class="cards">${G.opts.map(w=>{const g=s=="pick"?G.gone.indexOf(w):-1,r=wn(w)==E.W[G.w].w;return`<div class="${s=="pick"?(g>=0?"gn0":r?"rgt":"wrg")+(w===G.pickW?" pk":""):""}" ${s=="pick"?at(g>=0?PK0+g*PK1:a):""}>${esc(wn(w))}</div>`}).join("")}</div>${s=="pick"?`<h1 class="${G.got?"al":"nt"}" ${at(a+350)}>${G.got?"Bildi!":"Bilemedi!"}</h1>`:""}`}}
   if(s=="reveal")return{k:"r"+R,c:"top rv",h:`<p>Kelime</p><h1>${esc(E.W[G.w].w)}</h1><p>${G.res=="kacti"?names(G.imp,n)+" herkesi kandırdı":G.res=="caldi"?esc(n[G.out].name)+" kelimeyi bildi, turu çaldı":"Sahtekâr yakalandı"}</p>`};
   return{k:s,c:"",h:""}}
 function TV(el,X={}){
-  el.innerHTML=`<canvas></canvas><div class="lb"></div><div class="ov"><div class="vig"></div><i class="bar"></i><div class="stage"></div><div class="strip"></div><div class="kn"></div><button class="rq" data-a="qr" hidden></button><div class="shm" hidden>${[["acilis","Açılış"],["dagit","Kartlar dağılıyor"],["yakala","Sahtekâr yakalanıyor"],["masum","Masum suçlanıyor"],["kelime","Son şans"],["final","Final"]].map(([k,t])=>`<button data-show="${k}">${t}</button>`).join("")}</div><div class="ctl"></div></div>`;
+  el.innerHTML=`<canvas></canvas><div class="lb"></div><div class="ov"><div class="vig"></div><i class="bar"></i><div class="stage"></div><div class="strip"></div><div class="kn"></div><button class="rq" data-a="qr" hidden></button><div class="shm" hidden>${[["acilis","Açılış"],["dagit","Kartlar dağılıyor"],["yakala","Sahtekâr yakalanıyor"],["masum","Masum suçlanıyor"],["devam","Oylama olsun mu"],["kelime","Son şans"],["final","Final"]].map(([k,t])=>`<button data-show="${k}">${t}</button>`).join("")}</div><div class="ctl"></div></div>`;
   const $=q=>el.querySelector(q),ov=$(".ov"),st=$(".stage"),strip=$(".strip"),ctl=$(".ctl"),lb=$(".lb");let k0=null,live0="",side0="",sk="",tm=0,snd="",scene=null,ctl0="",kn0="",lk="";
   // oylar kişinin başının üstünde birikir: 3B konumu izler
   const onFrame=rs=>{const G=E.G,on=G.phase=="play"&&G.sub=="count",key=on&&rs.length?[G.gid,G.round,!!G.tie,rs.length].join():"";
     if(key!=lk){lk=key;lb.innerHTML=!key?"":G.players.map((_,i)=>`<div class="tag"><div class="vs">${G.ord.map((j,q)=>G.votes[j]==i?`<span ${at(CNT0+q*CNT1)}>${face(G.players[j].s)}<b>${esc(G.players[j].name)}</b></span>`:"").join("")}</div></div>`).join("")}
     if(!key)return;[...lb.children].forEach((d,i)=>{const r=rs[i];if(r)d.style.transform=`translate(${r.x}px,${r.y}px)`})};
-  import('./scene.js?v=1').then(m=>{scene=window.__scene=m.createScene($("canvas"),{low:innerWidth<700,manual:window.__manual,onFrame});scene.sync(E.G)}).catch(e=>{console.warn("3B açılamadı",e);el.classList.add("no3d")});
+  import('./scene.js?v=2').then(m=>{scene=window.__scene=m.createScene($("canvas"),{low:innerWidth<700,manual:window.__manual,onFrame});scene.sync(E.G)}).catch(e=>{console.warn("3B açılamadı",e);el.classList.add("no3d")});
   function draw(){const G=E.G,o=stage(G),s=G.sub,play=G.phase=="play";o.k=G.gid+o.k;
     ov.classList.toggle("cine",play&&["open","unmask","truth","guess","pick"].includes(s));ov.classList.toggle("rvl",s=="reveal");ov.classList.toggle("nostrip",!play||["open","unmask","truth","guess","pick"].includes(s));
     const fill=()=>{st.className="stage "+o.c;st.innerHTML=o.side!=null?`<div>${o.h}<div class="live">${o.live}</div></div><div class="side">${o.side}</div>`:o.h+`<div class="live">${o.live||""}</div>`;live0=o.live;side0=o.side};
     if(o.k!=k0){const had=k0!=null;k0=o.k;clearTimeout(tm);if(had&&!["unmask","truth","pick"].includes(s)){st.classList.add("off");tm=setTimeout(fill,320*E.SP.v)}else fill()}
     else if(!st.classList.contains("off")){if(o.live!=live0&&st.querySelector(".live"))st.querySelector(".live").innerHTML=live0=o.live||"";if(o.side!=side0&&st.querySelector(".side"))st.querySelector(".side").innerHTML=side0=o.side}
     const nk=G.gid+G.players.map(p=>p.tok).join();if(nk!=sk){sk=nk;strip.innerHTML=G.players.map(p=>`<div class="med"><span class="ip"></span><div class="mf">${face(p.s)}<u></u>${BEK}</div><b>${esc(p.name)}</b><em></em></div>`).join("")}
-    [...strip.children].forEach((m,i)=>{const p=G.players[i],w=(G.need||[]).includes(i),act=["look","talk","vote"].includes(s),gn=s=="reveal"&&G.gain?G.gain[i]:0;m.classList.toggle("on",i==G.turn);m.classList.toggle("w",w);m.classList.toggle("dn",act&&!w);m.classList.toggle("im",s=="reveal"&&G.imp.includes(i));
+    [...strip.children].forEach((m,i)=>{const p=G.players[i],w=(G.need||[]).includes(i),act=["look","talk","ask","vote"].includes(s),gn=s=="reveal"&&G.gain?G.gain[i]:0;m.classList.toggle("on",i==G.turn);m.classList.toggle("w",w);m.classList.toggle("dn",act&&!w);m.classList.toggle("im",s=="reveal"&&G.imp.includes(i));
       const ip=m.querySelector(".ip"),it=(G.clues||[]).filter(c=>c.i==i).map(c=>{const k=(E.G.players.length>6?10:13)/Math.max(1,c.x.length);return`<i ${k<1?`style="font-size:${Math.max(.78,k*1.12).toFixed(2)}em;white-space:normal;text-align:center"`:""}>${esc(c.x)}</i>`}).join("");if(ip.dataset.t!=it){ip.dataset.t=it;ip.innerHTML=it}
       const u=m.querySelector("u"),pt=String(p.pt||0);if(u.textContent!=pt){if(s=="reveal"&&u.textContent)setTimeout(()=>u.textContent=String(E.G.players[i]?.pt??pt),3400*E.SP.v);else u.textContent=pt}
       const em=m.querySelector("em"),t=s=="reveal"&&gn?"+"+gn:"";if(em.textContent!=t)em.textContent=t});
     const c=(E.canSkip()?`<button data-a="skip" aria-label="Geç" title="Geç">${I.skip}</button>`:"")+(G.demo?`<button data-a="show" aria-label="Sahneler" title="Sahneleri izle">${I.clap}</button>`:"")+(play&&G.demo?`<button data-a="ff" aria-label="Hızlandır" aria-pressed="${E.SP.v<1}">${I.ff}</button>`:"")+`<button data-a="snd" aria-label="Ses">${Snd.on?I.snd:I.mute}</button>`+(!G.demo&&!gate&&G.phase!="lobby"?`<button data-a="qr" aria-label="Geri dönüş QR kodu" title="Oyundan düşen bu QR ile döner">${I.qr}</button>`:"")+(X.big?.()?`<button data-a="tel" aria-label="Telefonu göster veya gizle" title="Telefonu göster / gizle (T)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="6.500" y="3" width="11" height="18" rx="2.500"/><path d="M11 18h2"/></svg></button>`:"")+(!G.demo||innerWidth>=900?`<button data-a="fs" aria-label="Tam ekran" title="Tam ekran (F)" aria-pressed="${!!X.big?.()}">${I.fs}</button>`:"")+(G.phase!="lobby"||!G.demo&&!gate?`<button data-a="new" aria-label="${G.phase=="lobby"?"Odayı kapat":"Oyunu bitir"}" title="${G.phase=="lobby"?"Odayı kapat":"Oyunu bitir"}">${I.x}</button>`:"");if(c!=ctl0)ctl.innerHTML=ctl0=c;
     const kh=(X.knocks?.()||[]).slice(0,2).map(k=>`<div>${face(k.s)}<span><b>${esc(k.name)}</b>${k.back?"geri dönüyor":"katılmak istiyor"}</span><button data-ok="${k.u}" aria-label="İzin ver">✓</button><button data-no="${k.u}" aria-label="Reddet">✕</button></div>`).join("");if(kh!=kn0)$(".kn").innerHTML=kn0=kh;
     Snd.music(!play||s=="open"?.8:["unmask","truth","guess","pick","count"].includes(s)?0:.3);
-    const sn=[G.gid,G.phase,s,G.round,(G.clues||[]).length,!!G.tie,(G.shown||[]).length].join();if(sn!=snd){const had=snd;snd=sn;if(had){const v=E.SP.v;if(s=="open")Snd.open();if(s=="deal")Snd.deal(G.players.length);if(s=="clue")Snd.turn();if(s=="clued")Snd.clue();if(s=="vote"||s=="talk")Snd.turn();if(s=="count")Snd.votes(G.ord.length,v);if(s=="tie")Snd.tie();
+    const sn=[G.gid,G.phase,s,G.round,(G.clues||[]).length,!!G.tie,(G.shown||[]).length].join();if(sn!=snd){const had=snd;snd=sn;if(had){const v=E.SP.v;if(s=="open")Snd.open();if(s=="deal")Snd.deal(G.players.length);if(s=="clue")Snd.turn();if(s=="clued")Snd.clue();if(s=="vote"||s=="talk"||s=="ask")Snd.turn();if(s=="asked")G.ask.go?Snd.clue():Snd.tie();if(s=="count")Snd.votes(G.ord.length,v);if(s=="tie")Snd.tie();
       if(s=="unmask")Snd.mask(300,UM,G.imp.includes(G.out),v);if(s=="truth"){Snd.sweep(v);Snd.mask(TR.stop-400,TR,true,v)}if(s=="pick")Snd.pick(G.gone.length,G.got,v);if(s=="reveal")Snd.score();if(G.phase=="end")Snd.win()}}
     scene?.sync(G)}
   let armed=0,qt=0,kept=null;
@@ -96,7 +99,7 @@ function TV(el,X={}){
     if(a=="tel")return X.tel();if(a=="fs"&&X.fs)return X.fs();
     if(a=="fs"){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch?.(()=>{});return}
     E.commit()});
-  setInterval(()=>{const G=E.G,bar=$(".bar");if(G?.show&&kept&&(G.show=="acilis"?G.round>0:G.show=="dagit"?G.sub=="look":G.show=="final"?Date.now()-G.at>11000:G.round>1))return leave();if(!G||G.phase!="play"){bar.style.width=0;return}
+  setInterval(()=>{const G=E.G,bar=$(".bar");if(G?.show&&kept&&(G.show=="acilis"?G.round>0:G.show=="dagit"?G.sub=="look":G.show=="devam"?G.sub=="clue"||G.sub=="vote":G.show=="final"?Date.now()-G.at>11000:G.round>1))return leave();if(!G||G.phase!="play"){bar.style.width=0;return}
     if(E.tick())E.commit();
     if(G.dl){const left=G.dl-Date.now();bar.style.width=E.human()&&G.opt.sure?Math.max(0,left/G.span*100)+"%":0;if(left<=0){E.auto();E.commit()}}else bar.style.width=0},120);
   return draw}
@@ -105,7 +108,7 @@ function TV(el,X={}){
 function Phone(el,send,O={}){
   let P=null,V=null,X={},sel={},name=store.get("maske-name")||"",sent=false,gone=false,back=false,phase="",vk="",last="",txt="",rules=false,kn="",pk=false,saw=false,vt=null,gw=null,err="";
   const tile=(i,d)=>`<button class="t" data-sel="${i}" aria-pressed="${sel.me===i}" ${d?"disabled":""}>${face(i)}<b>${S[i]}</b></button>`;
-  const HOW=`<div class="how"><p><b>1.</b> Herkesin kartında aynı gizli kelime yazar. Sahtekârın kartında yazmaz, o sadece konuyu bilir.</p><p><b>2.</b> Sırayla kelimeyle ilgili kısa bir ipucu yazılır. Çok açık yazarsan sahtekâr kelimeyi anlar.</p><p><b>3.</b> Konuşup oy verirsiniz. En çok oy alanın maskesi düşer.</p><p><b>4.</b> Yakalanan sahtekâr kelimeyi bilirse turu çalar.</p><p><b>Puan:</b> Kaçan sahtekâr 3, yakalanıp kelimeyi bilen 2 alır. Sahtekâr yakalanır ve kelimeyi bilemezse diğer herkes 2 alır. Oyu doğru olan ayrıca 1 alır.</p></div>`;
+  const HOW=`<div class="how"><p><b>1.</b> Herkesin kartında aynı gizli kelime yazar. Sahtekârın kartında yazmaz, o sadece konuyu bilir.</p><p><b>2.</b> Sırayla kelimeyle ilgili kısa bir ipucu yazılır. Çok açık yazarsan sahtekâr kelimeyi anlar.</p><p><b>3.</b> Her elin sonunda oylama olsun mu diye sorulur. Eşitlikte bir el daha dönülür. En çok 4 el, sonra oylama.</p><p><b>4.</b> Oylamada en çok oy alanın maskesi düşer.</p><p><b>5.</b> Yakalanan sahtekâr kelimeyi bilirse turu çalar.</p><p><b>Puan:</b> Kaçan sahtekâr 3, yakalanıp kelimeyi bilen 2 alır. Sahtekâr yakalanır ve kelimeyi bilemezse diğer herkes 2 alır. Oyu doğru olan ayrıca 1 alır.</p></div>`;
   function lobby(){
     if(!P)return["w"+gone,`<div class="wt"><h2>${gone?"Oda kapalı":"Bağlanıyor"}</h2>${gone?"<p>QR'ı yeniden okut</p>":""}</div>`];
     if(X.wait)return["wait",`<div class="wt">${sel.w0!=null?face(sel.w0):""}<h2>İzin bekleniyor</h2><p>Oyun kurucu onaylayınca gireceksin</p></div><button class="go q" data-t="cancel">Vazgeç</button>`];
@@ -128,19 +131,21 @@ function Phone(el,send,O={}){
     if(s=="clue"&&mine)return["cm"+P.clues.length,`<h2>Sıra sende</h2>${card()}<input id="ctxt" aria-label="İpucun" placeholder="Kısa bir ipucu yaz" maxlength="24" autocomplete="off" enterkeyhint="send" value="${esc(txt)}"><p class="gm" id="er">${err}</p><button class="go" data-g="clue" ${txt.trim()&&!sent?"":"disabled"}>Gönder</button>${clist()}`];
     if(s=="clue"||s=="clued")return["cw"+R,`<h2>${s=="clue"?esc(cur.name)+" yazıyor":"“"+esc(P.clues.at(-1).x)+"”"}</h2>${card()}${clist()}`];
     if(s=="talk")return["tk"+R,`<h2>Kim sahtekâr?</h2>${card()}${clist()}<button class="go" data-t="ready" ${need?"":"disabled"}>${need?"Oy vermeye hazırım":"Diğerleri bekleniyor"}</button>`];
+    if(s=="ask")return["as"+R+P.el,`<h2>Oylama olsun mu?</h2>${card()}${clist()}${need?`<div class="row yn"><button class="go q" data-yn="">Bir el daha</button><button class="go" data-yn="1">Oylayalım</button></div>`:`<button class="go" disabled>Diğerleri bekleniyor</button>`}`];
+    if(s=="asked")return["ad"+R+P.el,tv(P.ask.go?"Oylamaya geçiyoruz":"Bir el daha!",`${P.ask.y} oylama, ${P.ask.n} devam`)];
     if(s=="tie")return["ti"+R,tv("Berabere!","Yeniden oylanacak")];
     if(s=="vote"){if(!need)return["vd"+R,`<div class="wt">${V.voted>=0?face(n[V.voted].s):""}<h2>${V.voted>=0?"Oyun: "+esc(n[V.voted].name):"Oylama"}</h2><p>Diğerleri bekleniyor</p></div>`];
       return["vt"+R+!!P.tie,`<h2>Sahtekâr kim?</h2><div class="cl2 vv">${n.map((p,i)=>i==V.i||P.tie&&!P.tie.includes(i)?"":`<button data-vt="${i}" aria-pressed="${vt===i}">${face(p.s)}<b>${esc(p.name)}</b><span>${P.clues.filter(c=>c.i==i).map(c=>`<i>${esc(c.x)}</i>`).join("")}</span></button>`).join("")}</div><button class="go" data-g="vote" ${vt==null||sent?"disabled":""}>Oy ver</button>`]}
     if(s=="count")return["co"+R,tv("Oylar açılıyor","TV'ye bak")];
     if(s=="unmask")return["um"+R,tv(P.out==V.i?"Gözler sende":"Maske düşüyor","TV'ye bak")];
     if(s=="truth")return["tr"+R,tv("TV'ye bak","Gerçek sahtekâr aranıyor")];
-    if(s=="guess")return P.out==V.i?["gu"+R,`<h2>Yakalandın! Kelime neydi?</h2><p class="note">Bilirsen turu çalarsın</p><div class="wg">${P.opts.map(w=>`<button data-gw="${w}" aria-pressed="${gw===w}">${esc(E.W[w].w)}</button>`).join("")}</div><button class="go" data-g="guess" ${gw==null||sent?"disabled":""}>Son cevabım</button>`]:["gw"+R,tv(esc(n[P.out].name)+" kelimeyi arıyor","Belli etme")];
+    if(s=="guess")return P.out==V.i?["gu"+R,`<h2>Yakalandın! Kelime neydi?</h2><p class="note">Bilirsen turu çalarsın</p><div class="wg">${P.opts.map((w,k)=>`<button data-gw="${k}" aria-pressed="${gw===k}">${esc(wn(w))}</button>`).join("")}</div><button class="go" data-g="guess" ${gw==null||sent?"disabled":""}>Son cevabım</button>`]:["gw"+R,tv(esc(n[P.out].name)+" kelimeyi arıyor","Belli etme")];
     if(s=="pick")return["pi"+R,tv("Bildi mi?","TV'ye bak")];
     if(s=="reveal"&&P.res){const g=P.res.gain[V.i],im=P.res.imp.includes(V.i),k=P.res.k;return["rv"+R,`<div class="wt"><div class="gn ${g?"":"z"}">+${g}</div><p>${im?(g==3?"Kimse seni yakalayamadı":g==2?"Yakalandın ama kelimeyi bildin":"Bu tur yakalandın"):P.res.imp.includes(P.res.votes[V.i])?"Sahtekârı doğru bildin":k=="yakalandi"?"Sahtekâr yakalandı":"Bu sefer kandın"}</p><p>Kelime: <b>${esc(P.res.w)}</b></p><p>Toplam <b>${me.pt}</b></p></div>`]}
     return["x"+s,tv("TV'ye bak")]}
   function top(){const k=V?.kn?.[0];let h="";if(X.off)h+='<div class="tp off">Bağlantı koptu, yeniden bağlanıyor</div>';
     if(k)h+=`<div class="tp ask"><span class="f">${face(k.s)}</span><span><b>${esc(k.name)}</b> ${k.back?"geri dönmek istiyor":"katılmak istiyor"}</span><button data-ok="${k.u}" aria-label="İzin ver">✓</button><button data-no="${k.u}" aria-label="Reddet">✕</button></div>`;
-    if(P.phase!="play")return h;const act=["look","talk","vote"].includes(P.sub);
+    if(P.phase!="play")return h;const act=["look","talk","ask","vote"].includes(P.sub);
     return h+`<div class="tp">${P.players.map((p,i)=>`<span class="f ${i==P.turn?"an":""} ${P.need.includes(i)?"wt2":act?"ok":""}">${face(p.s)}<u>${p.pt}</u><small>${esc(p.name)}</small>${P.need.includes(i)?BEK:""}</span>`).join("")}</div>`}
   const buzz=()=>{try{navigator.vibrate?.([160,80,160])}catch{}};
   setInterval(()=>{if(V&&P?.phase=="play"&&P.need.includes(V.i)&&!document.hidden&&P.need.length==1&&document.activeElement?.id!="ctxt")buzz()},9000);
@@ -163,7 +168,7 @@ function Phone(el,send,O={}){
   el.addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled||b.dataset.peek)return;const d=b.dataset;
     if(d.ok||d.no){b.disabled=true;return send({t:d.ok?"ok":"no",u:d.ok||d.no})}
     if(d.bk!=null){back=!!d.bk;return draw()}if(d.back){sel.w0=+d.back;return send({t:"back",s:+d.back})}
-    if(d.g)return fire(d.g);
+    if(d.g)return fire(d.g);if(d.yn!=null){el.querySelectorAll("[data-yn]").forEach(x=>x.disabled=true);return send({t:"yn",y:!!d.yn})}
     if(d.vt)vt=+d.vt;else if(d.gw)gw=+d.gw;else if(d.rules)rules=!rules;else if(d.sel)sel.me=+d.sel;
     else if(d.opt)return send({t:"opt",[d.opt]:+d.v});
     else if(d.t){const m={t:d.t};if(d.t=="join"){if(!name.trim()){const n=document.getElementById("pname");n.placeholder="Önce adını yaz";n.classList.add("err");n.focus();return}m.name=name;m.s=sel.me??-1;sel.w0=sel.me;sent=true;setTimeout(()=>{if(!V){sent=false;draw()}},O.net?1500:6000)}
@@ -189,7 +194,7 @@ if(!LIVE){
   addEventListener("keydown",e=>{if(e.target.tagName=="INPUT"||e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const k=e.key.toLowerCase();if(k=="f"&&(big||innerWidth>=900))fs();else if(k=="t"&&big)tel();else if(k=="escape"&&big)setBig(false)});
   const draw=TV(app.querySelector(".tv"),{big:()=>big,fs,tel}),ph=Phone(app.querySelector(".ph"),a=>{E.act(ME,a);if(a.t=="join")while(E.G.players.length<5){E.addBot();E.commit()}});
   E.hook(()=>{lay();draw();if(E.G.show)return;store.set(HK,E.G);store.set("maske-used",E.G.used);const i=E.G.players.findIndex(p=>p.tok==ME);ph(E.pub(),i<0?null:E.priv(i))});E.commit();window.__E=E;
-}else import(window.__live||"./net.js?v=1").then(ROOM?guest:PAIR?pairTV:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
+}else import(window.__live||"./net.js?v=2").then(ROOM?guest:PAIR?pairTV:tvMain).catch(e=>{console.error(e);app.innerHTML='<div class="ph solo"><main><div class="wt"><h2>Bağlanamadı</h2><p>İnterneti kontrol edip sayfayı yenile</p></div></main></div>'});
 
 async function guest(N){ // telefon: önce kapıyı çalar, izin verilince oyuna bağlanır
   app.innerHTML=`<div class="ph solo"></div>`;const b=`rooms/${ROOM}`,O={net:1};
